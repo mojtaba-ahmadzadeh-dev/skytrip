@@ -131,3 +131,40 @@ export enum CityMessages {
   UPDATED_SUCCESSFULLY = 'اطلاعات شهر با موفقیت ویرایش شد',
   CITY_RESTORED = 'شهر با موفقیت بازیابی شد',
 }
+
+
+export enum AirportMessages {
+  // Create Airport
+  AIRPORT_CREATED = 'فرودگاه با موفقیت ثبت شد',
+  AIRPORT_CREATE_FAILED = 'ثبت فرودگاه با خطا مواجه شد',
+
+  // Validation
+  AIRPORT_NOT_FOUND = 'فرودگاه مورد نظر یافت نشد',
+  AIRPORT_ALREADY_EXISTS = 'این فرودگاه قبلاً ثبت شده است',
+  IATA_CODE_ALREADY_EXISTS = 'این کد یاتا قبلاً ثبت شده است',
+  ICAO_CODE_ALREADY_EXISTS = 'این کد ایکائو قبلاً ثبت شده است',
+  IATA_OR_ICAO_ALREADY_EXISTS = 'کد IATA یا ICAO قبلاً ثبت شده است',
+  CITY_NOT_FOUND_OR_INACTIVE = 'شهر مورد نظر یافت نشد یا غیرفعال است',
+
+  // Find Airport
+  AIRPORTS_RETRIEVED = 'لیست فرودگاه‌ها با موفقیت دریافت شد',
+  AIRPORT_RETRIEVED = 'اطلاعات فرودگاه با موفقیت دریافت شد',
+
+  // Update Airport
+  AIRPORT_UPDATED = 'اطلاعات فرودگاه با موفقیت ویرایش شد',
+  NO_AIRPORT_CHANGES = 'حداقل یک فیلد برای ویرایش ارسال کنید',
+
+  // Delete Airport
+  AIRPORT_DELETED = 'فرودگاه با موفقیت حذف شد',
+  AIRPORT_ALREADY_DELETED = 'این فرودگاه قبلاً حذف شده است',
+
+  // Restore Airport
+  AIRPORT_RESTORED = 'فرودگاه با موفقیت بازیابی شد',
+  AIRPORT_ALREADY_ACTIVE = 'این فرودگاه قبلاً بازیابی شده است',
+
+  // Status
+  AIRPORT_ACTIVATED = 'فرودگاه با موفقیت فعال شد',
+  AIRPORT_DEACTIVATED = 'فرودگاه با موفقیت غیرفعال شد',
+  AIRPORT_ALREADY_ACTIVE_STATUS = 'این فرودگاه در حال حاضر فعال است',
+  AIRPORT_ALREADY_INACTIVE = 'این فرودگاه در حال حاضر غیرفعال است',
+}
