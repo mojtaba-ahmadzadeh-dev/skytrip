@@ -181,3 +181,22 @@ export enum AirlineMessages {
   AIRLINE_RESTORE_FAILED = 'بازیابی ایرلاین با خطا مواجه شد.',
   AIRLINE_ALREADY_ACTIVE = 'ایرلاین در حال حاضر حذف نشده و فعال است.',
 }
+
+export enum AircraftMessages {
+  CREATED_SUCCESSFULLY = 'هواپیما با موفقیت ایجاد شد.',
+  IATA_CODE_ALREADY_EXISTS = 'کد IATA این هواپیما قبلاً ثبت شده است.',
+  ICAO_CODE_ALREADY_EXISTS = 'کد ICAO این هواپیما قبلاً ثبت شده است.',
+  AIRCRAFT_MODEL_ALREADY_EXISTS = 'این مدل هواپیما قبلاً ثبت شده است.',
+  CREATION_FAILED = 'ایجاد هواپیما با خطا مواجه شد.',
+  NOT_FOUND = 'هواپیمای موردنظر یافت نشد.',
+  UPDATED_SUCCESSFULLY = 'اطلاعات هواپیما با موفقیت ویرایش شد.',
+  UPDATE_FAILED = 'ویرایش اطلاعات هواپیما با خطا مواجه شد.',
+  STATUS_UPDATED_SUCCESSFULLY = 'وضعیت هواپیما با موفقیت تغییر کرد.',
+  STATUS_UPDATE_FAILED = 'تغییر وضعیت هواپیما با خطا مواجه شد.',
+  REMOVED_SUCCESSFULLY = 'هواپیما با موفقیت حذف شد.',
+  REMOVE_FAILED = 'حذف هواپیما با خطا مواجه شد.',
+  RESTORED_SUCCESSFULLY = 'هواپیما با موفقیت بازیابی شد.',
+  RESTORE_FAILED = 'بازیابی هواپیما با خطا مواجه شد.',
+  ALREADY_DELETED = 'این هواپیما قبلاً حذف شده است.',
+  NOT_DELETED = 'این هواپیما حذف نشده است.',
+}

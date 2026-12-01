@@ -50,6 +50,12 @@ export const PermissionsList = {
   REMOVE_AIRPORT: 'remove:airport',
   RESTORE_AIRPORT: 'restore_airport',
 
+  CREATE_AIRCRAFT: 'create_aircraft',
+  UPDATE_AIRCRAFT: 'update_aircraft',
+  TOGGLE_AIRCRAFT_STATUS: 'toggle_aircraft_status',
+  REMOVE_AIRCRAFT: 'remove_aircraft',
+  RESTORE_AIRCRAFT: 'restore_aircraft',
+
   // ==================== BOOKING ====================
   CREATE_BOOKING: 'create:booking',
   FIND_BOOKINGS: 'find:bookings',
