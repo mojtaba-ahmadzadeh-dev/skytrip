@@ -5,5 +5,6 @@ export enum EntityNames {
     Roles = "roles",
     Passenger = "passenger",
     City = "city",
-    Airport = "airport"
+    Airport = "airport",
+    Airline = "airline"
 }
