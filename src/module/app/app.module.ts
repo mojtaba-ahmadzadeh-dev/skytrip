@@ -9,6 +9,8 @@ import { PassengerModule } from '../passenger/passenger.module.js';
 import { CityModule } from '../city/city.module.js';
 import { AirportModule } from '../airport/airport.module.js';
 import { AirlineModule } from '../airline/airline.module.js';
+import { Aircraft } from '../aircraft/entities/aircraft.entity.js';
+import { AircraftModule } from '../aircraft/aircraft.module.js';
 
 @Module({
   imports: [
@@ -26,6 +28,7 @@ import { AirlineModule } from '../airline/airline.module.js';
     CityModule,
     AirportModule,
     AirlineModule,
+    AircraftModule
   ],
 })
 export class AppModule {}
