@@ -8,4 +8,5 @@ export enum EntityNames {
   Airport = 'airport',
   Airline = 'airline',
   Aircraft = 'aircraft',
+  Flight = "flight"
 }
