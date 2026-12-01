@@ -132,7 +132,6 @@ export enum CityMessages {
   CITY_RESTORED = 'شهر با موفقیت بازیابی شد',
 }
 
-
 export enum AirportMessages {
   // Create Airport
   AIRPORT_CREATED = 'فرودگاه با موفقیت ثبت شد',
@@ -167,4 +166,18 @@ export enum AirportMessages {
   AIRPORT_DEACTIVATED = 'فرودگاه با موفقیت غیرفعال شد',
   AIRPORT_ALREADY_ACTIVE_STATUS = 'این فرودگاه در حال حاضر فعال است',
   AIRPORT_ALREADY_INACTIVE = 'این فرودگاه در حال حاضر غیرفعال است',
+}
+
+export enum AirlineMessages {
+  CREATED_SUCCESSFULLY = 'ایرلاین با موفقیت ایجاد شد.',
+  UPDATED_SUCCESSFULLY = 'اطلاعات ایرلاین با موفقیت ویرایش شد.',
+  AIRLINE_DELETED_SUCCESSFULLY = 'ایرلاین با موفقیت حذف شد.',
+  AIRLINE_RESTORED_SUCCESSFULLY = 'ایرلاین با موفقیت بازیابی شد.',
+  IATA_CODE_ALREADY_EXISTS = 'کد یاتای واردشده قبلاً ثبت شده است.',
+  ICAO_CODE_ALREADY_EXISTS = 'کد ایکائوی واردشده قبلاً ثبت شده است.',
+  CREATION_FAILED = 'ایجاد ایرلاین با خطا مواجه شد.',
+  AIRLINE_NOT_FOUND = 'ایرلاین موردنظر یافت نشد.',
+  UPDATE_FAILED = 'ویرایش اطلاعات ایرلاین با خطا مواجه شد.',
+  AIRLINE_RESTORE_FAILED = 'بازیابی ایرلاین با خطا مواجه شد.',
+  AIRLINE_ALREADY_ACTIVE = 'ایرلاین در حال حاضر حذف نشده و فعال است.',
 }

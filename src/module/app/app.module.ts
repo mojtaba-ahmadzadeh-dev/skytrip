@@ -8,6 +8,7 @@ import { RBACModule } from '../RBAC/rbac.module.js';
 import { PassengerModule } from '../passenger/passenger.module.js';
 import { CityModule } from '../city/city.module.js';
 import { AirportModule } from '../airport/airport.module.js';
+import { AirlineModule } from '../airline/airline.module.js';
 
 @Module({
   imports: [
@@ -23,7 +24,8 @@ import { AirportModule } from '../airport/airport.module.js';
     RBACModule,
     PassengerModule,
     CityModule,
-    AirportModule
+    AirportModule,
+    AirlineModule,
   ],
 })
 export class AppModule {}
