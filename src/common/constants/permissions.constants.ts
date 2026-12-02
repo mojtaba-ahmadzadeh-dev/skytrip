@@ -33,6 +33,8 @@ export const PermissionsList = {
   FIND_ONE_FLIGHT: 'findOne:flight',
   UPDATE_FLIGHT: 'update:flight',
   REMOVE_FLIGHT: 'remove:flight',
+  DELETE_FLIGHT: 'delete_flight',
+  RESTORE_FLIGHT: 'restore_flight',
 
   // ==================== AIRLINE ====================
   CREATE_AIRLINE: 'create:airline',

@@ -200,3 +200,27 @@ export enum AircraftMessages {
   ALREADY_DELETED = 'این هواپیما قبلاً حذف شده است.',
   NOT_DELETED = 'این هواپیما حذف نشده است.',
 }
+
+export enum FlightMessages {
+  CREATED_SUCCESSFULLY = 'پرواز با موفقیت ایجاد شد.',
+  CREATION_FAILED = 'ایجاد پرواز با خطا مواجه شد.',
+  NOT_FOUND = 'پرواز موردنظر یافت نشد.',
+  AIRLINE_NOT_FOUND = 'ایرلاین موردنظر یافت نشد.',
+  AIRLINE_NOT_ACTIVE = 'ایرلاین انتخاب‌شده غیرفعال است.',
+  AIRCRAFT_NOT_FOUND = 'هواپیمای موردنظر یافت نشد.',
+  AIRCRAFT_NOT_ACTIVE = 'هواپیمای انتخاب‌شده غیرفعال است.',
+  ORIGIN_AIRPORT_NOT_FOUND = 'فرودگاه مبدأ یافت نشد.',
+  ORIGIN_AIRPORT_NOT_ACTIVE = 'فرودگاه مبدأ غیرفعال است.',
+  DESTINATION_AIRPORT_NOT_FOUND = 'فرودگاه مقصد یافت نشد.',
+  DESTINATION_AIRPORT_NOT_ACTIVE = 'فرودگاه مقصد غیرفعال است.',
+  SAME_AIRPORT = 'فرودگاه مبدأ و مقصد نمی‌توانند یکسان باشند.',
+  INVALID_FLIGHT_TIME = 'زمان رسیدن باید بعد از زمان حرکت باشد.',
+  FLIGHT_ALREADY_EXISTS = 'این شماره پرواز در زمان حرکت مشخص‌شده قبلاً ثبت شده است.',
+  FOUND_SUCCESSFULLY = 'اطلاعات پرواز با موفقیت دریافت شد.',
+  UPDATED_SUCCESSFULLY = 'اطلاعات پرواز با موفقیت ویرایش شد.',
+  UPDATE_FAILED = 'ویرایش اطلاعات پرواز با خطا مواجه شد.',
+  DELETED_SUCCESSFULLY = 'پرواز با موفقیت حذف شد.',
+  NOT_DELETED = 'این پرواز حذف نشده است.',
+  RESTORED_SUCCESSFULLY = 'پرواز با موفقیت بازیابی شد.',
+  RESTORE_FAILED = 'بازیابی پرواز با خطا مواجه شد.',
+}
