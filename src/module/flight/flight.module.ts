@@ -10,6 +10,7 @@ import { FlightController } from './flight.controller.js';
 import { FlightService } from './flight.service.js';
 import { UserModule } from '../user/user.module.js';
 import { JwtService } from '@nestjs/jwt';
+import { Booking } from '../booking/entities/booking.entity.js';
 
 @Module({
   imports: [
@@ -18,6 +19,7 @@ import { JwtService } from '@nestjs/jwt';
       Airline,
       Aircraft,
       Airport,
+      Booking
     ]),
     UserModule
   ],
