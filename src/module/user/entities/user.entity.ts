@@ -7,12 +7,14 @@ import {
   OneToOne,
   ManyToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 import type { Relation } from 'typeorm';
 import { BaseEntity } from '../../../common/abestract/base.entity.js';
 import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { OtpEntity } from '../entities/otp.entity.js';
 import { RoleEntity } from '../../RBAC/entities/role.entity.js';
+import { Booking } from '../../booking/entities/booking.entity.js';
 @Entity(EntityNames.UserEntity)
 export class User extends BaseEntity {
   @Column({ type: 'varchar', length: 100 })
@@ -39,6 +41,8 @@ export class User extends BaseEntity {
   role: RoleEntity;
   @OneToOne(() => OtpEntity, (otp) => otp.user)
   otp: Relation<OtpEntity>;
+  @OneToMany(() => Booking, (booking) => booking.user)
+  bookings: Relation<Booking[]>;
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
   @UpdateDateColumn({ type: 'timestamptz' })

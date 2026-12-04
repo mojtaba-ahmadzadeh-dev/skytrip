@@ -224,3 +224,21 @@ export enum FlightMessages {
   RESTORED_SUCCESSFULLY = 'پرواز با موفقیت بازیابی شد.',
   RESTORE_FAILED = 'بازیابی پرواز با خطا مواجه شد.',
 }
+
+export enum FlightFareMessages {
+  INVALID_FLIGHT_ID = 'شناسه پرواز نامعتبر است.',
+  FLIGHT_NOT_FOUND_OR_INACTIVE = 'پرواز موردنظر یافت نشد یا غیرفعال است.',
+  FLIGHT_FARES_RETRIEVED = 'نرخ‌های پرواز با موفقیت دریافت شدند.',
+  DELETED_FLIGHT_FARES_RETRIEVED = 'نرخ‌های حذف‌شده پرواز با موفقیت دریافت شدند.',
+  INVALID_FLIGHT_FARE_ID = 'شناسه نرخ پرواز نامعتبر است.',
+  FLIGHT_FARE_NOT_FOUND = 'نرخ پرواز موردنظر یافت نشد.',
+  FLIGHT_FARE_NOT_DELETED = 'نرخ پرواز موردنظر حذف نشده است.',
+  FLIGHT_FARE_RESTORED = 'نرخ پرواز با موفقیت بازیابی شد.',
+  FLIGHT_FARE_DELETED = 'نرخ پرواز با موفقیت حذف شد.',
+  FLIGHT_FARE_ACTIVATED = 'نرخ پرواز با موفقیت فعال شد.',
+  FLIGHT_FARE_DEACTIVATED = 'نرخ پرواز با موفقیت غیرفعال شد.',
+  INVALID_FLIGHT_FARE_PRICE = 'قیمت نرخ پرواز باید بیشتر از صفر باشد.',
+  FLIGHT_FARE_FLIGHT_NOT_FOUND = 'پرواز جدید یافت نشد یا غیرفعال است.',
+  FLIGHT_FARE_UPDATED = 'نرخ پرواز با موفقیت ویرایش شد.',
+  FLIGHT_FARE_CREATED = 'نرخ پرواز با موفقیت ایجاد شد.',
+}

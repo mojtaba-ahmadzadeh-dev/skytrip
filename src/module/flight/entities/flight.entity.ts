@@ -6,6 +6,7 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
 } from 'typeorm';
 import { BaseEntity } from '../../../common/abestract/base.entity.js';
 import { EntityNames } from '../../../common/enums/entity.enum.js';
@@ -14,6 +15,8 @@ import type { Aircraft } from '../../aircraft/entities/aircraft.entity.js';
 import type { Airport } from '../../airport/entities/airport.entity.js';
 import type { Relation } from 'typeorm';
 import { FlightStatus } from '../enums/flight-status.enum.js';
+import { Booking } from '../../booking/entities/booking.entity.js';
+import { FlightFare } from '../../flight-fare/entities/flight-fare.entity.js';
 
 @Entity(EntityNames.Flight)
 @Index(
@@ -71,4 +74,8 @@ export class Flight extends BaseEntity {
   @ManyToOne('Airline', 'flights', { nullable: false, onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'airline_id' })
   airline: Relation<Airline>;
+  @OneToMany(() => Booking, (booking) => booking.flight)
+  bookings: Relation<Booking[]>;
+  @OneToMany(() => FlightFare, (fare) => fare.flight)
+  fares: Relation<FlightFare[]>;
 }
