@@ -73,6 +73,9 @@ export const PermissionsList = {
   UPDATE_BOOKING: 'update:booking',
   CANCEL_BOOKING: 'cancel:booking',
   REMOVE_BOOKING: 'remove:booking',
+  FIND_MY_BOOKINGS: 'find_my_bookings',
+  
+  
 
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',
