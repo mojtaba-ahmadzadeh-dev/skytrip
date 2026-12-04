@@ -242,3 +242,27 @@ export enum FlightFareMessages {
   FLIGHT_FARE_UPDATED = 'نرخ پرواز با موفقیت ویرایش شد.',
   FLIGHT_FARE_CREATED = 'نرخ پرواز با موفقیت ایجاد شد.',
 }
+
+export enum BookingMessages {
+  UNAUTHORIZED = 'کاربر احراز هویت نشده است.',
+  INVALID_FLIGHT_ID = 'شناسه پرواز نامعتبر است.',
+  INVALID_FLIGHT_FARE_ID = 'شناسه نرخ پرواز نامعتبر است.',
+  INVALID_PASSENGER_IDS = 'لیست مسافران نامعتبر است.',
+  FLIGHT_NOT_FOUND = 'پرواز موردنظر یافت نشد.',
+  FLIGHT_NOT_AVAILABLE = 'این پرواز در حال حاضر قابل رزرو نیست.',
+  FLIGHT_ALREADY_DEPARTED = 'زمان حرکت این پرواز گذشته است.',
+  FLIGHT_CAPACITY_NOT_DEFINED = 'ظرفیت هواپیمای این پرواز مشخص نشده است.',
+  FLIGHT_CAPACITY_EXCEEDED = 'ظرفیت باقی‌مانده پرواز برای این تعداد مسافر کافی نیست.',
+  FLIGHT_FARE_NOT_FOUND = 'نرخ انتخاب‌شده برای این پرواز یافت نشد یا غیرفعال است.',
+  PASSENGERS_NOT_FOUND = 'برخی از مسافران یافت نشدند یا متعلق به شما نیستند.',
+  INVALID_FLIGHT_FARE_PRICE = 'قیمت نرخ پرواز نامعتبر است.',
+  BOOKING_CREATED = 'رزرو شما با موفقیت ثبت شد.',
+  BOOKING_NOT_FOUND = 'رزرو موردنظر یافت نشد.',
+  BOOKING_DETAILS_RETRIEVED = 'جزئیات رزرو با موفقیت دریافت شد.',
+  BOOKINGS_RETRIEVED = 'لیست رزروها با موفقیت دریافت شد.',
+  INVALID_BOOKING_ID = 'شناسه رزرو نامعتبر است.',
+  BOOKING_ALREADY_CANCELLED = 'این رزرو قبلاً لغو شده است.',
+  BOOKING_NOT_PENDING = 'فقط رزروهای در انتظار پرداخت قابل لغو هستند.',
+  BOOKING_EXPIRED = 'مهلت پرداخت این رزرو به پایان رسیده است.',
+  BOOKING_CANCELLED = 'رزرو با موفقیت لغو شد.',
+}

@@ -1,10 +1,4 @@
-import {
-  Column,
-  Entity,
-  Index,
-  JoinColumn,
-  ManyToOne,
-} from 'typeorm';
+import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BookingStatus } from '../enums/booking-status.enum.js';
 import { User } from '../../user/entities/user.entity.js';
 import { Flight } from '../../flight/entities/flight.entity.js';
@@ -25,6 +19,8 @@ export class Booking extends BaseEntity {
   totalPrice: string;
   @Column({ name: 'currency', type: 'varchar', length: 3, default: 'IRR' })
   currency: string;
+  @Column({ name: 'flight_fare_id', type: 'int', nullable: true })
+  flightFareId: number | null;
   @Column({ name: 'expires_at', type: 'timestamp' })
   expiresAt: Date;
   @Column({ name: 'confirmed_at', type: 'timestamp', nullable: true })
