@@ -27,6 +27,7 @@
     "migration:create": "npm run typeorm -- migration:create ./src/migrations/$npm_config_name"
   },
   "dependencies": {
+    "@nestjs/axios": "^12.0.2",
     "@nestjs/common": "^12.0.1",
     "@nestjs/config": "^12.0.1",
     "@nestjs/core": "^12.0.1",
@@ -37,6 +38,7 @@
     "@nestjs/typeorm": "^12.0.2",
     "@types/bcrypt": "^6.0.0",
     "@types/cookie-parser": "^1.4.10",
+    "axios": "^1.22.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

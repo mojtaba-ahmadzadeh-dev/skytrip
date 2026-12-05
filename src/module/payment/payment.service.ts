@@ -1,0 +1,374 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Inject,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+  Scope,
+} from '@nestjs/common';
+import { REQUEST } from '@nestjs/core';
+import { InjectRepository } from '@nestjs/typeorm';
+import { DataSource, Repository } from 'typeorm';
+import type { Request } from 'express';
+import { randomUUID } from 'node:crypto';
+import { Booking } from '../booking/entities/booking.entity.js';
+import { BookingStatus } from '../booking/enums/booking-status.enum.js';
+import { PaymentStatus } from './enums/payment-status.enum.js';
+import { PaymentAttemptStatus, PaymentGateway } from './enums/payment-attempt-status.enum.js';
+import { ZarinpalService } from '../http/zarinpal.service.js';
+import { Payment } from './entites/payment.entity.js';
+import { PaymentAttempt } from './entites/payment-attempt.entity.js';
+
+
+@Injectable({ scope: Scope.REQUEST })
+export class PaymentService {
+  private readonly logger = new Logger(PaymentService.name);
+
+  constructor(
+    @Inject(REQUEST)
+    private readonly request: Request,
+    @InjectRepository(Booking)
+    private readonly bookingRepository: Repository<Booking>,
+    @InjectRepository(Payment)
+    private readonly paymentRepository: Repository<Payment>,
+    @InjectRepository(PaymentAttempt)
+    private readonly paymentAttemptRepository: Repository<PaymentAttempt>,
+    private readonly dataSource: DataSource,
+    private readonly zarinpalService: ZarinpalService,
+  ) {}
+
+  /**
+   * Create payment and return Zarinpal gateway URL
+   */
+  async getGatewayUrl(bookingId: number) {
+    const userId = this.request.user?.id ?? this.request.user?.sub;
+
+    if (!userId) {
+      throw new BadRequestException('Authenticated user not found');
+    }
+
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      throw new BadRequestException('Invalid booking ID');
+    }
+
+    // Create or reuse Payment and create a new PaymentAttempt.
+    const { payment, attempt, booking } = await this.dataSource.transaction(
+      async (manager) => {
+        const bookingRepository = manager.getRepository(Booking);
+        const paymentRepository = manager.getRepository(Payment);
+        const attemptRepository = manager.getRepository(PaymentAttempt);
+
+        const booking = await bookingRepository.findOne({
+          where: { id: bookingId },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        if (!booking) {
+          throw new NotFoundException('Booking not found');
+        }
+
+        if (booking.userId !== userId) {
+          throw new ConflictException(
+            'You are not allowed to pay for this booking',
+          );
+        }
+
+        if (booking.status !== BookingStatus.PENDING) {
+          throw new ConflictException('Only pending bookings can be paid');
+        }
+
+        if (booking.expiresAt && booking.expiresAt.getTime() <= Date.now()) {
+          throw new ConflictException('Booking has expired');
+        }
+
+        const amount = Number(booking.totalPrice);
+
+        if (!Number.isSafeInteger(amount) || amount <= 0) {
+          throw new BadRequestException('Invalid booking amount');
+        }
+
+        let payment = await paymentRepository.findOne({
+          where: { bookingId: booking.id },
+          lock: { mode: 'pessimistic_write' },
+        });
+
+        if (payment?.status === PaymentStatus.SUCCESS) {
+          throw new ConflictException('This booking has already been paid');
+        }
+
+        if (!payment) {
+          payment = paymentRepository.create({
+            paymentCode: `PAY-${randomUUID().replace(/-/g, '').slice(0, 24)}`,
+            userId,
+            bookingId: booking.id,
+            amount: booking.totalPrice,
+            currency: booking.currency,
+            status: PaymentStatus.PENDING,
+            expiresAt: booking.expiresAt,
+            paidAt: null,
+          });
+
+          payment = await paymentRepository.save(payment);
+        } else {
+          payment.amount = booking.totalPrice;
+          payment.currency = booking.currency;
+          payment.status = PaymentStatus.PENDING;
+
+          payment = await paymentRepository.save(payment);
+        }
+
+        const attempt = attemptRepository.create({
+          paymentId: payment.id,
+          gateway: PaymentGateway.ZARINPAL,
+          amount: payment.amount,
+          currency: payment.currency,
+          status: PaymentAttemptStatus.PENDING,
+          authority: null,
+          gatewayTransactionId: null,
+          trackingCode: null,
+          responseCode: null,
+          responseMessage: null,
+          cardPan: null,
+          completedAt: null,
+        });
+
+        const savedAttempt = await attemptRepository.save(attempt);
+
+        return {
+          payment,
+          attempt: savedAttempt,
+          booking,
+        };
+      },
+    );
+
+    // Send request to Zarinpal outside the database transaction.
+    try {
+      const gatewayResult = await this.zarinpalService.sendRequest({
+        amount: attempt.amount,
+        description: `Payment for flight booking ${booking.id}`,
+        user: {
+          email: this.request.user?.email,
+        },
+      });
+
+      attempt.authority = gatewayResult.authority;
+      attempt.status = PaymentAttemptStatus.REDIRECTED;
+
+      await this.paymentAttemptRepository.save(attempt);
+
+      return {
+        paymentId: payment.id,
+        paymentCode: payment.paymentCode,
+        amount: payment.amount,
+        currency: payment.currency,
+        status: payment.status,
+        paymentUrl: gatewayResult.paymentUrl,
+      };
+    } catch (error) {
+      attempt.status = PaymentAttemptStatus.FAILED;
+      attempt.responseMessage = 'Failed to create Zarinpal payment request';
+      attempt.completedAt = new Date();
+
+      await this.paymentAttemptRepository.save(attempt);
+
+      payment.status = PaymentStatus.FAILED;
+      await this.paymentRepository.save(payment);
+
+      throw error;
+    }
+  }
+
+  /**
+   * Handle Zarinpal callback and verify payment
+   */
+  async verify(authority: string, status: string) {
+    if (!authority) {
+      throw new BadRequestException('Authority is required');
+    }
+
+    const attempt = await this.paymentAttemptRepository.findOne({
+      where: { authority },
+      relations: {
+        payment: {
+          booking: true,
+        },
+      },
+    });
+
+    if (!attempt) {
+      throw new NotFoundException('Payment attempt not found');
+    }
+
+    const payment = attempt.payment;
+    const booking = payment.booking;
+
+    // Prevent processing a successful callback more than once.
+    if (attempt.status === PaymentAttemptStatus.SUCCESS) {
+      return {
+        success: true,
+        message: 'Payment has already been verified',
+        paymentId: payment.id,
+        bookingId: booking.id,
+      };
+    }
+
+    if (attempt.status !== PaymentAttemptStatus.REDIRECTED) {
+      throw new ConflictException('This payment attempt cannot be verified');
+    }
+
+    // Zarinpal returns Status=OK after a successful user payment.
+    if (status !== 'OK') {
+      await this.dataSource.transaction(async (manager) => {
+        const attemptRepository = manager.getRepository(PaymentAttempt);
+        const paymentRepository = manager.getRepository(Payment);
+
+        attempt.status = PaymentAttemptStatus.CANCELLED;
+        attempt.responseMessage = 'Payment cancelled by user';
+        attempt.completedAt = new Date();
+
+        await attemptRepository.save(attempt);
+
+        const successfulAttempt = await attemptRepository.findOne({
+          where: {
+            paymentId: payment.id,
+            status: PaymentAttemptStatus.SUCCESS,
+          },
+        });
+
+        if (!successfulAttempt) {
+          payment.status = PaymentStatus.CANCELLED;
+          await paymentRepository.save(payment);
+        }
+      });
+
+      return {
+        success: false,
+        message: 'Payment was cancelled or unsuccessful',
+      };
+    }
+
+    // Verify the transaction directly with Zarinpal.
+    const verifyResult = await this.zarinpalService.verifyRequest({
+      authority: attempt.authority!,
+      amount: attempt.amount,
+    });
+
+    if (!verifyResult.isSuccessful) {
+      await this.dataSource.transaction(async (manager) => {
+        const attemptRepository = manager.getRepository(PaymentAttempt);
+        const paymentRepository = manager.getRepository(Payment);
+
+        attempt.status = PaymentAttemptStatus.FAILED;
+        attempt.responseCode = String(verifyResult.code);
+        attempt.responseMessage =
+          verifyResult.message || 'Payment verification failed';
+        attempt.completedAt = new Date();
+
+        await attemptRepository.save(attempt);
+
+        payment.status = PaymentStatus.FAILED;
+        await paymentRepository.save(payment);
+      });
+
+      throw new BadRequestException(
+        verifyResult.message || 'Payment verification failed',
+      );
+    }
+
+    // Update payment records and booking atomically.
+    const result = await this.dataSource.transaction(async (manager) => {
+      const attemptRepository = manager.getRepository(PaymentAttempt);
+      const paymentRepository = manager.getRepository(Payment);
+      const bookingRepository = manager.getRepository(Booking);
+
+      const currentAttempt = await attemptRepository.findOne({
+        where: { id: attempt.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!currentAttempt) {
+        throw new NotFoundException('Payment attempt not found');
+      }
+
+      const currentPayment = await paymentRepository.findOne({
+        where: { id: payment.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!currentPayment) {
+        throw new NotFoundException('Payment not found');
+      }
+
+      const currentBooking = await bookingRepository.findOne({
+        where: { id: booking.id },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!currentBooking) {
+        throw new NotFoundException('Booking not found');
+      }
+
+      // Handle concurrent or repeated callbacks.
+      if (currentAttempt.status === PaymentAttemptStatus.SUCCESS) {
+        return {
+          bookingConfirmed: currentBooking.status === BookingStatus.CONFIRMED,
+        };
+      }
+
+      currentAttempt.status = PaymentAttemptStatus.SUCCESS;
+      currentAttempt.trackingCode = String(verifyResult.refId ?? '');
+      currentAttempt.gatewayTransactionId = String(verifyResult.refId ?? '');
+      currentAttempt.responseCode = String(verifyResult.code);
+      currentAttempt.responseMessage = verifyResult.message ?? null;
+      currentAttempt.cardPan = verifyResult.cardPan;
+      currentAttempt.completedAt = new Date();
+
+      await attemptRepository.save(currentAttempt);
+
+      currentPayment.status = PaymentStatus.SUCCESS;
+      currentPayment.paidAt = new Date();
+
+      await paymentRepository.save(currentPayment);
+
+      // A successful payment must not revive an expired or cancelled booking.
+      if (
+        currentBooking.status !== BookingStatus.PENDING ||
+        (currentBooking.expiresAt &&
+          currentBooking.expiresAt.getTime() <= Date.now())
+      ) {
+        return {
+          bookingConfirmed: false,
+        };
+      }
+
+      currentBooking.status = BookingStatus.CONFIRMED;
+      currentBooking.confirmedAt = new Date();
+
+      await bookingRepository.save(currentBooking);
+
+      return {
+        bookingConfirmed: true,
+      };
+    });
+
+    if (!result.bookingConfirmed) {
+      this.logger.warn(
+        `Payment ${payment.id} succeeded but booking ${booking.id} could not be confirmed`,
+      );
+    }
+
+    return {
+      success: true,
+      paymentId: payment.id,
+      bookingId: booking.id,
+      refId: verifyResult.refId,
+      bookingConfirmed: result.bookingConfirmed,
+      message: result.bookingConfirmed
+        ? 'Payment verified and booking confirmed'
+        : 'Payment verified, but booking could not be confirmed. Refund or manual review is required.',
+    };
+  }
+}
