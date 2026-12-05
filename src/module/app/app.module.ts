@@ -14,6 +14,7 @@ import { AircraftModule } from '../aircraft/aircraft.module.js';
 import { FlightModule } from '../flight/flight.module.js';
 import { BookingModule } from '../booking/booking.module.js';
 import { FlightFareModule } from '../flight-fare/flight-fare.module.js';
+import { PaymentModule } from '../payment/payment.module.js';
 
 @Module({
   imports: [
@@ -34,7 +35,8 @@ import { FlightFareModule } from '../flight-fare/flight-fare.module.js';
     AircraftModule,
     FlightModule,
     FlightFareModule,
-    BookingModule
+    BookingModule,
+    PaymentModule
   ],
 })
 export class AppModule {}
