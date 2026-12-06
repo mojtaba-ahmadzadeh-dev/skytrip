@@ -266,3 +266,9 @@ export enum BookingMessages {
   BOOKING_EXPIRED = 'مهلت پرداخت این رزرو به پایان رسیده است.',
   BOOKING_CANCELLED = 'رزرو با موفقیت لغو شد.',
 }
+
+export enum FlightTicketMessages {
+  USER_NOT_AUTHENTICATED = 'User not authenticated',
+  INVALID_FLIGHT_TICKET_ID = 'Invalid flight ticket ID',
+  FLIGHT_TICKET_NOT_FOUND = 'Flight ticket not found',
+}
