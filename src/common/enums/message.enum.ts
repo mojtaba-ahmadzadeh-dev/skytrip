@@ -272,3 +272,13 @@ export enum FlightTicketMessages {
   INVALID_FLIGHT_TICKET_ID = 'Invalid flight ticket ID',
   FLIGHT_TICKET_NOT_FOUND = 'Flight ticket not found',
 }
+
+export enum FlightSearchMessages {
+  ORIGIN_DESTINATION_MUST_BE_DIFFERENT = 'فرودگاه مبدأ و مقصد نمی‌توانند یکسان باشند',
+  INFANTS_CANNOT_EXCEED_ADULTS = 'تعداد نوزادان نمی‌تواند بیشتر از تعداد بزرگسالان باشد',
+  MAXIMUM_PASSENGERS_EXCEEDED = 'حداکثر تعداد مسافران مجاز ۹ نفر است',
+  MIN_PRICE_CANNOT_EXCEED_MAX_PRICE = 'حداقل قیمت نمی‌تواند بیشتر از حداکثر قیمت باشد',
+  INVALID_DEPARTURE_DATE = 'تاریخ حرکت واردشده معتبر نیست',
+  DEPARTURE_DATE_MUST_BE_IN_FUTURE = 'تاریخ حرکت باید در آینده باشد',
+  FLIGHT_NOT_FOUND = 'پرواز مورد نظر پیدا نشد یا در حال حاضر قابل رزرو نیست',
+}
