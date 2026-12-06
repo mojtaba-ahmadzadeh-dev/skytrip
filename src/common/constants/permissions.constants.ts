@@ -75,7 +75,9 @@ export const PermissionsList = {
   REMOVE_BOOKING: 'remove:booking',
   FIND_MY_BOOKINGS: 'find_my_bookings',
   
-  
+  FIND_MY_TICKETS: 'find:my_tickets',
+  FIND_ALL_FLIGHT_TICKETS: 'find_all_flight_tickets',
+  FIND_FLIGHT_TICKET: 'find_flight_ticket',
 
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',

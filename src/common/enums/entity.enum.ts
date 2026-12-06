@@ -14,5 +14,6 @@ export enum EntityNames {
   FlightFare = "flight_fare",
   Payment = "payment",
   PaymentAttempt = "payment_attempt",
-  PaymentRefund = "payment_refund"
+  PaymentRefund = "payment_refund",
+  FlightTicket = "flight_ticket"
 }
