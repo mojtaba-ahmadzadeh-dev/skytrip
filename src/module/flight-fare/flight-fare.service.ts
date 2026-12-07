@@ -10,6 +10,7 @@ import { Flight } from '../flight/entities/flight.entity.js';
 import {
   CreateFlightFareDto,
   FlightFareQueryDto,
+  UpdateCancellationRulesDto,
   UpdateFlightFareDto,
 } from './dto/flight-fare.dto.js';
 import { FlightFareMessages } from '../../common/enums/message.enum.js';
@@ -431,6 +432,7 @@ export class FlightFareService {
         cabinBaggageAllowanceKg: true,
         isRefundable: true,
         isChangeable: true,
+        cancellationRules: true,
       },
       order: {
         price: 'ASC',
@@ -441,6 +443,43 @@ export class FlightFareService {
       message: FlightFareMessages.FLIGHT_FARES_RETRIEVED,
       count: fares.length,
       data: fares,
+    };
+  }
+  async updateCancellationRules(id: number, dto: UpdateCancellationRulesDto) {
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException(FlightFareMessages.INVALID_FLIGHT_FARE_ID);
+    }
+
+    const fare = await this.flightFareRepository.findOne({
+      where: { id },
+    });
+
+    if (!fare) {
+      throw new NotFoundException(FlightFareMessages.FLIGHT_FARE_NOT_FOUND);
+    }
+
+    const rules = dto.cancellationRules;
+
+    const hours = rules.map((rule) => rule.hoursBeforeDeparture);
+
+    if (new Set(hours).size !== hours.length) {
+      throw new BadRequestException(
+        FlightFareMessages.DUPLICATE_CANCELLATION_RULE_HOURS,
+      );
+    }
+
+    fare.cancellationRules = [...rules].sort(
+      (a, b) => b.hoursBeforeDeparture - a.hoursBeforeDeparture,
+    );
+
+    await this.flightFareRepository.save(fare);
+
+    return {
+      message: FlightFareMessages.CANCELLATION_RULES_UPDATED,
+      data: {
+        flightFareId: fare.id,
+        cancellationRules: fare.cancellationRules,
+      },
     };
   }
 }
