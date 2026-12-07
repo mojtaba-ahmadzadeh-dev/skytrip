@@ -1,8 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
+  IsNumber,
   IsNumberString,
   IsOptional,
   IsPositive,
@@ -12,6 +15,7 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 
 import { FlightFareClass } from '../enums/flight-fare.enum.js';
@@ -186,4 +190,42 @@ export class UpdateFlightFareDto {
   @IsOptional()
   @IsString()
   changePolicy?: string | null;
+}
+
+export class CancellationRuleDto {
+  @ApiProperty({
+    example: 72,
+    description: 'تعداد ساعت باقی‌مانده تا پرواز',
+    minimum: 0,
+  })
+  @IsInt()
+  @Min(0)
+  hoursBeforeDeparture: number;
+
+  @ApiProperty({
+    example: 10,
+    description: 'درصد جریمه استرداد',
+    minimum: 0,
+    maximum: 100,
+  })
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  feePercentage: number;
+}
+
+export class UpdateCancellationRulesDto {
+  @ApiProperty({
+    type: [CancellationRuleDto],
+    example: [
+      { hoursBeforeDeparture: 72, feePercentage: 10 },
+      { hoursBeforeDeparture: 24, feePercentage: 20 },
+      { hoursBeforeDeparture: 0, feePercentage: 50 },
+    ],
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CancellationRuleDto)
+  cancellationRules: CancellationRuleDto[];
 }

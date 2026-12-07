@@ -45,12 +45,15 @@ export const PermissionsList = {
   RESTORE_AIRLINE: 'restore_airline',
 
   CREATE_FLIGHT_FARE: 'create_flight_fare',
-  FIND_FLIGHT_FARES : 'find_flight_fares',
+  FIND_FLIGHT_FARES: 'find_flight_fares',
   UPDATE_FLIGHT_FARE: 'update_flight_fare',
   CHANGE_FLIGHT_FARE_STATUS: 'change_flight_fare_status',
   REMOVE_FLIGHT_FARE: 'remove_flight_fare',
   RESTORE_FLIGHT_FARE: 'restore_flight_fare',
   FIND_DELETED_FLIGHT_FARES: 'find_deleted_flight_fares',
+  MANAGE_FLIGHT_FARE_CANCELLATION_RULES:
+    'manage_flight_fare_cancellation_rules',
+  READ_FLIGHT_FARE_CANCELLATION_RULES: 'read_flight_fare_cancellation_rules',
 
   // ==================== AIRPORT ====================
   CREATE_AIRPORT: 'create:airport',
