@@ -9,7 +9,6 @@ import { PassengerModule } from '../passenger/passenger.module.js';
 import { CityModule } from '../city/city.module.js';
 import { AirportModule } from '../airport/airport.module.js';
 import { AirlineModule } from '../airline/airline.module.js';
-import { Aircraft } from '../aircraft/entities/aircraft.entity.js';
 import { AircraftModule } from '../aircraft/aircraft.module.js';
 import { FlightModule } from '../flight/flight.module.js';
 import { BookingModule } from '../booking/booking.module.js';
@@ -17,6 +16,7 @@ import { FlightFareModule } from '../flight-fare/flight-fare.module.js';
 import { PaymentModule } from '../payment/payment.module.js';
 import { FlightTicketModule } from '../flight-ticket/flight-ticket.module.js';
 import { FlightSearchModule } from '../flight-search/flight-search.module.js';
+import { TicketCancellationModule } from '../ticket-cancellation/ticket-cancellation.module.js';
 
 @Module({
   imports: [
@@ -40,7 +40,8 @@ import { FlightSearchModule } from '../flight-search/flight-search.module.js';
     BookingModule,
     PaymentModule,
     FlightTicketModule,
-    FlightSearchModule
+    FlightSearchModule,
+    TicketCancellationModule
   ],
 })
 export class AppModule {}

@@ -51,6 +51,13 @@ export class FlightFare extends BaseEntity {
   isChangeable: boolean;
   @Column({ name: 'change_policy', type: 'text', nullable: true })
   changePolicy: string | null;
+  @Column({ name: 'cancellation_rules', type: 'jsonb', nullable: true })
+  cancellationRules:
+    | {
+        hoursBeforeDeparture: number;
+        feePercentage: number;
+      }[]
+    | null;
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamp', nullable: true })

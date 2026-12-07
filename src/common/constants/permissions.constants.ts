@@ -45,7 +45,7 @@ export const PermissionsList = {
   RESTORE_AIRLINE: 'restore_airline',
 
   CREATE_FLIGHT_FARE: 'create_flight_fare',
-  FIND_FLIGHT_FARES : 'find_flight_fares',
+  FIND_FLIGHT_FARES: 'find_flight_fares',
   UPDATE_FLIGHT_FARE: 'update_flight_fare',
   CHANGE_FLIGHT_FARE_STATUS: 'change_flight_fare_status',
   REMOVE_FLIGHT_FARE: 'remove_flight_fare',
@@ -74,10 +74,17 @@ export const PermissionsList = {
   CANCEL_BOOKING: 'cancel:booking',
   REMOVE_BOOKING: 'remove:booking',
   FIND_MY_BOOKINGS: 'find_my_bookings',
-  
+
   FIND_MY_TICKETS: 'find:my_tickets',
   FIND_ALL_FLIGHT_TICKETS: 'find_all_flight_tickets',
   FIND_FLIGHT_TICKET: 'find_flight_ticket',
+
+  TICKET_CANCELLATION_CREATE: 'ticket_cancellation:create',
+  TICKET_CANCELLATION_APPROVE: 'ticket_cancellation:approve',
+  TICKET_CANCELLATION_REJECT: 'ticket_cancellation:reject',
+  TICKET_CANCELLATION_READ_ALL: 'ticket_cancellation:read_all',
+  TICKET_CANCELLATION_READ: 'ticket_cancellation:read',
+  TICKET_CANCELLATION_READ_MY: 'ticket_cancellation:read_my',
 
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',
