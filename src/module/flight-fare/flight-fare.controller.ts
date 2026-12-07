@@ -93,7 +93,7 @@ export class FlightFareController {
     return this.flightFareService.findOne(flightId);
   }
 
-  @Patch(':id/cancellation-rules')
+  @Patch('cancellation-rules/:id')
   @UseGuards(RbacGuard)
   @Permissions(PermissionsList.MANAGE_FLIGHT_FARE_CANCELLATION_RULES)
   async updateCancellationRules(
