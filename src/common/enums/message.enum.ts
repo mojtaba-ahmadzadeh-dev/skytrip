@@ -241,4 +241,6 @@ export enum FlightFareMessages {
   FLIGHT_FARE_FLIGHT_NOT_FOUND = 'پرواز جدید یافت نشد یا غیرفعال است.',
   FLIGHT_FARE_UPDATED = 'نرخ پرواز با موفقیت ویرایش شد.',
   FLIGHT_FARE_CREATED = 'نرخ پرواز با موفقیت ایجاد شد.',
+  DUPLICATE_CANCELLATION_RULE_HOURS = 'برای تعداد ساعت یکسان نمی‌توان چند قانون استرداد تعریف کرد.',
+  CANCELLATION_RULES_UPDATED = 'قوانین استرداد بلیت با موفقیت ثبت یا ویرایش شدند.',
 }

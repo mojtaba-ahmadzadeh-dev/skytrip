@@ -1,3 +1,4 @@
+
 import {
   Check,
   Column,
@@ -12,6 +13,11 @@ import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { Flight } from '../../flight/entities/flight.entity.js';
 import type { Relation } from 'typeorm';
 import { FlightFareClass } from '../enums/flight-fare.enum.js';
+
+export interface CancellationRule {
+  hoursBeforeDeparture: number;
+  feePercentage: number;
+}
 
 @Entity(EntityNames.FlightFare)
 @Index('IDX_flight_fare_flight', ['flightId'])
@@ -51,6 +57,12 @@ export class FlightFare extends BaseEntity {
   isChangeable: boolean;
   @Column({ name: 'change_policy', type: 'text', nullable: true })
   changePolicy: string | null;
+  @Column({
+    name: 'cancellation_rules',
+    type: 'jsonb',
+    nullable: true,
+  })
+  cancellationRules: CancellationRule[] | null;
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
   @DeleteDateColumn({ name: 'deleted_at', type: 'timestamp', nullable: true })

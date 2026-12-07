@@ -18,6 +18,7 @@ import { PermissionsList } from '../../common/constants/permissions.constants.js
 import {
   CreateFlightFareDto,
   FlightFareQueryDto,
+  UpdateCancellationRulesDto,
   UpdateFlightFareDto,
 } from './dto/flight-fare.dto.js';
 
@@ -90,5 +91,15 @@ export class FlightFareController {
   @Get('flight/:flightId')
   async findByFlight(@Param('flightId', ParseIntPipe) flightId: number) {
     return this.flightFareService.findOne(flightId);
+  }
+
+  @Patch(':id/cancellation-rules')
+  @UseGuards(RbacGuard)
+  @Permissions(PermissionsList.MANAGE_FLIGHT_FARE_CANCELLATION_RULES)
+  async updateCancellationRules(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateCancellationRulesDto,
+  ) {
+    return this.flightFareService.updateCancellationRules(id, dto);
   }
 }
