@@ -1,4 +1,13 @@
-import { Check, Column, Entity, Index, JoinColumn, OneToOne } from 'typeorm';
+import {
+  Check,
+  Column,
+  CreateDateColumn,
+  Entity,
+  Index,
+  JoinColumn,
+  OneToOne,
+  UpdateDateColumn,
+} from 'typeorm';
 import { BaseEntity } from '../../../common/abestract/base.entity.js';
 import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { User } from '../../user/entities/user.entity.js';
@@ -16,6 +25,18 @@ export class Wallet extends BaseEntity {
   currency: string;
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
+  @CreateDateColumn({
+    name: 'created_at',
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  createdAt: Date;
+  @UpdateDateColumn({
+    name: 'updated_at',
+    type: 'timestamp',
+    default: () => 'CURRENT_TIMESTAMP',
+  })
+  updatedAt: Date;
   @OneToOne(() => User)
   @JoinColumn({
     name: 'user_id',

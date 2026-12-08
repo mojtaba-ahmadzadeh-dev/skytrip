@@ -26,6 +26,7 @@ import { OtpEntity } from '../../user/entities/otp.entity.js';
 import { RoleEntity } from '../../RBAC/entities/role.entity.js';
 import { Roles } from '../../../common/enums/role.enum.js';
 import { DataSource } from 'typeorm';
+import { Wallet } from '../../wallet/entities/wallet.entity.js';
 @Injectable()
 export class AuthService {
   constructor(
@@ -64,14 +65,13 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Registration and first-user role assignment must be atomic.
     const savedUser = await this.dataSource.transaction(async (manager) => {
-      // PostgreSQL transaction-level lock prevents two simultaneous
-      // registrations from both becoming the first user.
+      // Prevent simultaneous registrations from both becoming the first user.
       await manager.query('SELECT pg_advisory_xact_lock($1)', [7242026]);
 
       const userRepository = manager.getRepository(User);
       const roleRepository = manager.getRepository(RoleEntity);
+      const walletRepository = manager.getRepository(Wallet);
 
       const userCount = await userRepository.count();
 
@@ -87,6 +87,7 @@ export class AuthService {
         );
       }
 
+      // Create user.
       const user = userRepository.create({
         firstName: firstName.trim(),
         lastName: lastName.trim(),
@@ -98,7 +99,19 @@ export class AuthService {
         role,
       });
 
-      return userRepository.save(user);
+      const savedUser = await userRepository.save(user);
+
+      // Create wallet for the registered user.
+      const wallet = walletRepository.create({
+        userId: savedUser.id,
+        balance: '0',
+        currency: 'IRR',
+        isActive: true,
+      });
+
+      await walletRepository.save(wallet);
+
+      return savedUser;
     });
 
     const tokens = await this.jwtTokenService.generateTokens(savedUser.id);

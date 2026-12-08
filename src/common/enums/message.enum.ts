@@ -330,3 +330,10 @@ export enum TicketCancellationMessages {
   FLIGHT_FARE_NOT_FOUND = 'نرخ بلیت موردنظر پیدا نشد.',
   CANCELLATION_NOT_ALLOWED = 'این تعرفه امکان استرداد بلیت را ندارد.',
 }
+
+
+export enum WalletMessages {
+  FIND_MY_WALLET_SUCCESS = 'اطلاعات کیف پول با موفقیت دریافت شد.',
+  WALLET_NOT_FOUND = 'کیف پولی برای حساب کاربری شما یافت نشد.',
+  USER_NOT_AUTHENTICATED = 'کاربر احراز هویت نشده است.',
+}
