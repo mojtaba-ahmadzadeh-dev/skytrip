@@ -4,5 +4,6 @@ export enum TicketCancellationStatus {
   REJECTED = 'rejected',
   PROCESSING = 'processing',
   COMPLETED = 'completed',
+  REFUNDED = 'refunded',
   FAILED = 'failed',
 }

@@ -6,7 +6,6 @@ import {
   JoinColumn,
   ManyToOne,
 } from 'typeorm';
-
 import { BaseEntity } from '../../../common/abestract/base.entity.js';
 import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { FlightTicket } from '../../flight-ticket/entities/flight-ticket.entity.js';
@@ -28,20 +27,24 @@ export class TicketCancellation extends BaseEntity {
     unique: true,
   })
   cancellationCode: string;
+
   @Column({
     name: 'flight_ticket_id',
     type: 'int',
   })
   flightTicketId: number;
+
   @Column({
     name: 'user_id',
     type: 'int',
   })
   userId: number;
+
   @Column({
     type: 'text',
   })
   reason: string;
+
   @Column({
     type: 'enum',
     enum: TicketCancellationStatus,
@@ -49,6 +52,51 @@ export class TicketCancellation extends BaseEntity {
     default: TicketCancellationStatus.PENDING,
   })
   status: TicketCancellationStatus;
+  @Column({
+    name: 'ticket_price',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  ticketPrice: string | null;
+  @Column({
+    name: 'cancellation_fee',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  cancellationFee: string | null;
+  @Column({
+    name: 'refund_amount',
+    type: 'decimal',
+    precision: 12,
+    scale: 2,
+    nullable: true,
+  })
+  refundAmount: string | null;
+
+  @Column({
+    type: 'varchar',
+    length: 3,
+    nullable: true,
+  })
+  currency: string | null;
+  @Column({
+    name: 'fee_percentage',
+    type: 'decimal',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+  })
+  feePercentage: string | null;
+  @Column({
+    name: 'hours_before_departure',
+    type: 'int',
+    nullable: true,
+  })
+  hoursBeforeDeparture: number | null;
   @Column({
     name: 'reviewed_by',
     type: 'int',
@@ -66,19 +114,22 @@ export class TicketCancellation extends BaseEntity {
     type: 'text',
     nullable: true,
   })
+  rejectionReason: string | null;
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamp',
   })
   createdAt: Date;
-  rejectionReason: string | null;
   @Column({
     name: 'cancelled_at',
     type: 'timestamptz',
     nullable: true,
   })
   cancelledAt: Date | null;
-  @ManyToOne(() => FlightTicket, { nullable: false, onDelete: 'RESTRICT' })
+  @ManyToOne(() => FlightTicket, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'flight_ticket_id' })
   flightTicket: Relation<FlightTicket>;
 }

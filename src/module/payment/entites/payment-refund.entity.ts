@@ -4,6 +4,7 @@ import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { Payment } from './payment.entity.js';
 import { PaymentRefundStatus } from '../enums/payment-refund-status.enum.js';
 import type { Relation } from 'typeorm';
+import { TicketCancellation } from '../../ticket-cancellation/entities/ticket-cancellation.entity.js';
 
 @Entity(EntityNames.PaymentRefund)
 @Index('IDX_payment_refund_payment_id', ['paymentId'])
@@ -48,4 +49,18 @@ export class PaymentRefund extends BaseEntity {
   })
   @JoinColumn({ name: 'payment_id' })
   payment: Relation<Payment>;
+  @Column({
+    name: 'ticket_cancellation_id',
+    type: 'int',
+    nullable: true,
+    unique: true,
+  })
+  ticketCancellationId: number | null;
+
+  @ManyToOne(() => TicketCancellation, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'ticket_cancellation_id' })
+  ticketCancellation: Relation<TicketCancellation> | null;
 }

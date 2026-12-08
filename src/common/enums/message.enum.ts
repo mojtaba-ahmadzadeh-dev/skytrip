@@ -285,27 +285,48 @@ export enum FlightSearchMessages {
   FLIGHT_NOT_FOUND = 'پرواز مورد نظر پیدا نشد یا در حال حاضر قابل رزرو نیست',
 }
 
+
 export enum TicketCancellationMessages {
+  // Create
   REQUEST_CREATED = 'درخواست لغو بلیت با موفقیت ثبت شد.',
+
+  // Ticket and Booking
   TICKET_NOT_FOUND = 'بلیت موردنظر پیدا نشد.',
   BOOKING_NOT_FOUND = 'رزرو مربوط به بلیت پیدا نشد.',
   TICKET_NOT_OWNED = 'این بلیت متعلق به شما نیست.',
   TICKET_NOT_ISSUED = 'فقط بلیت صادرشده قابلیت ثبت درخواست لغو دارد.',
-  ACTIVE_REQUEST_EXISTS = 'برای این بلیت قبلاً درخواست لغو ثبت شده است.',
+
+  // Authentication
   USER_NOT_AUTHENTICATED = 'کاربر احراز هویت نشده است.',
+
+  // Cancellation Request
   REQUEST_NOT_FOUND = 'درخواست لغو بلیت پیدا نشد.',
+  ACTIVE_REQUEST_EXISTS = 'برای این بلیت قبلاً درخواست لغو ثبت شده است.',
   REQUEST_CANNOT_BE_APPROVED = 'این درخواست در وضعیت قابل تأیید قرار ندارد.',
+  REQUEST_CANNOT_BE_REJECTED = 'این درخواست در وضعیت قابل رد شدن قرار ندارد.',
   REQUEST_APPROVED = 'درخواست لغو بلیت با موفقیت تأیید شد.',
   REQUEST_REJECTED = 'درخواست لغو بلیت با موفقیت رد شد.',
-  REQUEST_CANNOT_BE_REJECTED = 'این درخواست در وضعیت قابل رد شدن قرار ندارد.',
+
+  // Refund Validation
+  REFUND_INFORMATION_NOT_FOUND = 'اطلاعات مبلغ استرداد برای این درخواست ثبت نشده است.',
+  REFUND_AMOUNT_INVALID = 'مبلغ استرداد درخواست معتبر نیست.',
+  PAYMENT_NOT_FOUND = 'پرداخت مربوط به رزرو این بلیت پیدا نشد.',
+  PAYMENT_NOT_SUCCESSFUL = 'پرداخت این رزرو موفق نبوده و امکان ثبت استرداد وجود ندارد.',
+  SUCCESSFUL_PAYMENT_ATTEMPT_NOT_FOUND = 'تراکنش موفقی برای پرداخت این رزرو پیدا نشد.',
+  REFUND_ALREADY_EXISTS = 'برای این درخواست لغو، قبلاً رکورد استرداد ثبت شده است.',
+
+  // Lists and Details
   REQUEST_LIST_RETRIEVED = 'لیست درخواست‌های لغو بلیت با موفقیت دریافت شد.',
   REQUEST_RETRIEVED = 'اطلاعات درخواست لغو بلیت با موفقیت دریافت شد.',
   MY_REQUEST_LIST_RETRIEVED = 'لیست درخواست‌های لغو بلیت شما با موفقیت دریافت شد.',
   MY_REQUEST_NOT_FOUND = 'درخواست لغو موردنظر یافت نشد.',
   MY_REQUEST_RETRIEVED = 'جزئیات درخواست لغو بلیت با موفقیت دریافت شد.',
+
+  // Quote
   QUOTE_RETRIEVED = 'محاسبه مبلغ استرداد با موفقیت انجام شد.',
   CANCELLATION_RULES_NOT_CONFIGURED = 'قوانین استرداد برای این نرخ پرواز تعریف نشده است.',
   CANCELLATION_NOT_ALLOWED_AFTER_DEPARTURE = 'پس از زمان حرکت پرواز امکان لغو بلیت وجود ندارد.',
   FLIGHT_NOT_FOUND = 'پرواز موردنظر پیدا نشد.',
   FLIGHT_FARE_NOT_FOUND = 'نرخ بلیت موردنظر پیدا نشد.',
+  CANCELLATION_NOT_ALLOWED = 'این تعرفه امکان استرداد بلیت را ندارد.',
 }

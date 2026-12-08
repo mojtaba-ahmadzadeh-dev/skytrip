@@ -54,6 +54,7 @@ export const PermissionsList = {
   MANAGE_FLIGHT_FARE_CANCELLATION_RULES:
     'manage_flight_fare_cancellation_rules',
   READ_FLIGHT_FARE_CANCELLATION_RULES: 'read_flight_fare_cancellation_rules',
+  
 
   // ==================== AIRPORT ====================
   CREATE_AIRPORT: 'create:airport',

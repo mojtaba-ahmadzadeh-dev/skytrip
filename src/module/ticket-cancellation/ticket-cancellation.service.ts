@@ -8,7 +8,7 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import type { Request } from 'express';
 import { randomBytes } from 'node:crypto';
 import { FlightTicket } from '../flight-ticket/entities/flight-ticket.entity.js';
@@ -23,6 +23,13 @@ import {
 import { TicketCancellationMessages } from '../../common/enums/message.enum.js';
 import { Flight } from '../flight/entities/flight.entity.js';
 import { FlightFare } from '../flight-fare/entities/flight-fare.entity.js';
+import { PaymentRefundStatus } from '../payment/enums/payment-refund-status.enum.js';
+import { PaymentStatus } from '../payment/enums/payment-status.enum.js';
+import { PaymentAttemptStatus } from '../payment/enums/payment-attempt-status.enum.js';
+import { Payment } from '../payment/entites/payment.entity.js';
+import { PaymentRefund } from '../payment/entites/payment-refund.entity.js';
+import { PaymentAttempt } from '../payment/entites/payment-attempt.entity.js';
+import { InjectRepository } from '@nestjs/typeorm';
 
 function toMinorUnits(value: string | number): bigint {
   const [integerPart, decimalPart = ''] = String(value).split('.');
@@ -54,6 +61,12 @@ export class TicketCancellationService {
         TicketCancellationMessages.USER_NOT_AUTHENTICATED,
       );
     }
+
+    // Calculate cancellation quote before creating the request.
+    const quoteResult = await this.quote(dto.flightTicketId);
+
+    const quote = quoteResult.data;
+    const cancellationInfo = quote.cancellation;
 
     return this.dataSource.transaction(async (manager) => {
       const flightTicketRepository = manager.getRepository(FlightTicket);
@@ -115,7 +128,7 @@ export class TicketCancellationService {
       });
 
       if (activeRequest) {
-        throw new BadRequestException(
+        throw new ConflictException(
           TicketCancellationMessages.ACTIVE_REQUEST_EXISTS,
         );
       }
@@ -125,12 +138,21 @@ export class TicketCancellationService {
         .toString('hex')
         .toUpperCase()}`;
 
+      // Create cancellation request with refund snapshot.
       const cancellation = cancellationRepository.create({
         cancellationCode,
         flightTicketId: flightTicket.id,
         userId,
         reason: dto.reason,
         status: TicketCancellationStatus.PENDING,
+
+        // Refund snapshot
+        ticketPrice: cancellationInfo.ticketPrice,
+        cancellationFee: cancellationInfo.cancellationFee,
+        refundAmount: cancellationInfo.refundAmount,
+        currency: cancellationInfo.currency,
+        feePercentage: String(cancellationInfo.feePercentage),
+        hoursBeforeDeparture: quote.appliedRule.hoursBeforeDeparture,
       });
 
       const savedCancellation = await cancellationRepository.save(cancellation);
@@ -143,6 +165,16 @@ export class TicketCancellationService {
           flightTicketId: savedCancellation.flightTicketId,
           status: savedCancellation.status,
           reason: savedCancellation.reason,
+
+          refund: {
+            ticketPrice: savedCancellation.ticketPrice,
+            cancellationFee: savedCancellation.cancellationFee,
+            refundAmount: savedCancellation.refundAmount,
+            currency: savedCancellation.currency,
+            feePercentage: savedCancellation.feePercentage,
+            hoursBeforeDeparture: savedCancellation.hoursBeforeDeparture,
+          },
+
           createdAt: savedCancellation.createdAt,
         },
       };
@@ -157,10 +189,20 @@ export class TicketCancellationService {
       );
     }
 
+    if (!Number.isInteger(id) || id <= 0) {
+      throw new BadRequestException(
+        TicketCancellationMessages.REQUEST_NOT_FOUND,
+      );
+    }
+
     return this.dataSource.transaction(async (manager) => {
       const cancellationRepository = manager.getRepository(TicketCancellation);
+      const flightTicketRepository = manager.getRepository(FlightTicket);
+      const paymentRepository = manager.getRepository(Payment);
+      const paymentAttemptRepository = manager.getRepository(PaymentAttempt);
+      const paymentRefundRepository = manager.getRepository(PaymentRefund);
 
-      // Find cancellation request with pessimistic lock.
+      // 1. Find and lock cancellation request.
       const cancellation = await cancellationRepository.findOne({
         where: { id },
         lock: {
@@ -174,19 +216,120 @@ export class TicketCancellationService {
         );
       }
 
-      // Only pending requests can be approved.
+      // 2. Only pending requests can be approved.
       if (cancellation.status !== TicketCancellationStatus.PENDING) {
         throw new ConflictException(
           TicketCancellationMessages.REQUEST_CANNOT_BE_APPROVED,
         );
       }
 
+      // 3. Validate saved refund snapshot.
+      if (
+        cancellation.refundAmount === null ||
+        cancellation.refundAmount === undefined ||
+        !cancellation.currency
+      ) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_INFORMATION_NOT_FOUND,
+        );
+      }
+
+      const refundAmount = Number(cancellation.refundAmount);
+
+      if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_AMOUNT_INVALID,
+        );
+      }
+
+      // 4. Find and lock related flight ticket.
+      const flightTicket = await flightTicketRepository.findOne({
+        where: {
+          id: cancellation.flightTicketId,
+        },
+        lock: {
+          mode: 'pessimistic_write',
+        },
+      });
+
+      if (!flightTicket) {
+        throw new NotFoundException(
+          TicketCancellationMessages.TICKET_NOT_FOUND,
+        );
+      }
+
+      // 5. Find and lock successful payment for this booking.
+      const payment = await paymentRepository.findOne({
+        where: {
+          bookingId: flightTicket.bookingId,
+        },
+        lock: {
+          mode: 'pessimistic_write',
+        },
+      });
+
+      if (!payment) {
+        throw new NotFoundException(
+          TicketCancellationMessages.PAYMENT_NOT_FOUND,
+        );
+      }
+
+      if (payment.status !== PaymentStatus.SUCCESS) {
+        throw new ConflictException(
+          TicketCancellationMessages.PAYMENT_NOT_SUCCESSFUL,
+        );
+      }
+
+      // 6. Ensure that at least one payment attempt was successful.
+      const successfulAttempt = await paymentAttemptRepository.findOne({
+        where: {
+          paymentId: payment.id,
+          status: PaymentAttemptStatus.SUCCESS,
+        },
+      });
+
+      if (!successfulAttempt) {
+        throw new ConflictException(
+          TicketCancellationMessages.SUCCESSFUL_PAYMENT_ATTEMPT_NOT_FOUND,
+        );
+      }
+
+      // 7. Prevent duplicate refund.
+      const existingRefund = await paymentRefundRepository.findOne({
+        where: {
+          ticketCancellationId: cancellation.id,
+        },
+      });
+
+      if (existingRefund) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_ALREADY_EXISTS,
+        );
+      }
+
+      // 8. Create payment refund record.
+      const paymentRefund = paymentRefundRepository.create({
+        paymentId: payment.id,
+        ticketCancellationId: cancellation.id,
+        amount: cancellation.refundAmount,
+        currency: cancellation.currency,
+        status: PaymentRefundStatus.PENDING,
+        reason: cancellation.reason,
+        gatewayRefundId: null,
+        requestedAt: new Date(),
+        refundedAt: null,
+      });
+
+      const savedRefund = await paymentRefundRepository.save(paymentRefund);
+
+      // 9. Approve cancellation request.
       cancellation.status = TicketCancellationStatus.APPROVED;
       cancellation.reviewedBy = reviewerId;
       cancellation.reviewedAt = new Date();
 
       const savedCancellation = await cancellationRepository.save(cancellation);
 
+      // 10. Return cancellation and refund information.
       return {
         message: TicketCancellationMessages.REQUEST_APPROVED,
         data: {
@@ -196,6 +339,14 @@ export class TicketCancellationService {
           status: savedCancellation.status,
           reviewedBy: savedCancellation.reviewedBy,
           reviewedAt: savedCancellation.reviewedAt,
+          refund: {
+            id: savedRefund.id,
+            paymentId: savedRefund.paymentId,
+            amount: savedRefund.amount,
+            currency: savedRefund.currency,
+            status: savedRefund.status,
+            requestedAt: savedRefund.requestedAt,
+          },
         },
       };
     });
@@ -457,7 +608,13 @@ export class TicketCancellationService {
       );
     }
 
-    const hoursBeforeDeparture = remainingMilliseconds / (1000 * 60 * 60);
+    const totalMinutes = Math.floor(remainingMilliseconds / (1000 * 60));
+
+    const days = Math.floor(totalMinutes / (24 * 60));
+    const remainingMinutes = totalMinutes % (24 * 60);
+
+    const hours = Math.floor(remainingMinutes / 60);
+    const minutes = remainingMinutes % 60;
 
     // Find flight fare.
     if (!booking.flightFareId) {
@@ -513,17 +670,20 @@ export class TicketCancellationService {
       );
     }
 
+    // Calculate exact hours remaining until flight departure.
+    const exactHoursBeforeDeparture =
+      (departureAt.getTime() - now.getTime()) / (1000 * 60 * 60);
+
     // Select the applicable cancellation rule.
     const selectedRule = [...rules]
       .sort((a, b) => b.hoursBeforeDeparture - a.hoursBeforeDeparture)
-      .find((rule) => hoursBeforeDeparture >= rule.hoursBeforeDeparture);
+      .find((rule) => exactHoursBeforeDeparture >= rule.hoursBeforeDeparture);
 
     if (!selectedRule) {
       throw new BadRequestException(
         TicketCancellationMessages.CANCELLATION_RULES_NOT_CONFIGURED,
       );
     }
-
     // Calculate cancellation fee and refund amount.
     const ticketPrice = toMinorUnits(flightFare.price);
 
@@ -552,16 +712,18 @@ export class TicketCancellationService {
           fareName: flightFare.fareName,
           fareClass: flightFare.fareClass,
         },
-
         cancellation: {
-          hoursBeforeDeparture: Number(hoursBeforeDeparture.toFixed(2)),
+          remainingTime: {
+            days,
+            hours,
+            minutes,
+          },
           feePercentage: selectedRule.feePercentage,
           ticketPrice: formatMinorUnits(ticketPrice),
           cancellationFee: formatMinorUnits(cancellationFee),
           refundAmount: formatMinorUnits(refundAmount),
           currency: flightFare.currency,
         },
-
         appliedRule: selectedRule,
       },
     };
