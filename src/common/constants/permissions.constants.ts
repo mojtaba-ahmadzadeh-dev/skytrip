@@ -1,3 +1,4 @@
+
 export const PermissionsList = {
   // ==================== RBAC ====================
   CREATE_ROLE: 'create:role',
@@ -44,6 +45,7 @@ export const PermissionsList = {
   REMOVE_AIRLINE: 'remove:airline',
   RESTORE_AIRLINE: 'restore_airline',
 
+  // ==================== FLIGHT FARE ====================
   CREATE_FLIGHT_FARE: 'create_flight_fare',
   FIND_FLIGHT_FARES: 'find_flight_fares',
   UPDATE_FLIGHT_FARE: 'update_flight_fare',
@@ -53,8 +55,8 @@ export const PermissionsList = {
   FIND_DELETED_FLIGHT_FARES: 'find_deleted_flight_fares',
   MANAGE_FLIGHT_FARE_CANCELLATION_RULES:
     'manage_flight_fare_cancellation_rules',
-  READ_FLIGHT_FARE_CANCELLATION_RULES: 'read_flight_fare_cancellation_rules',
-  
+  READ_FLIGHT_FARE_CANCELLATION_RULES:
+    'read_flight_fare_cancellation_rules',
 
   // ==================== AIRPORT ====================
   CREATE_AIRPORT: 'create:airport',
@@ -64,6 +66,7 @@ export const PermissionsList = {
   REMOVE_AIRPORT: 'remove:airport',
   RESTORE_AIRPORT: 'restore_airport',
 
+  // ==================== AIRCRAFT ====================
   CREATE_AIRCRAFT: 'create_aircraft',
   UPDATE_AIRCRAFT: 'update_aircraft',
   TOGGLE_AIRCRAFT_STATUS: 'toggle_aircraft_status',
@@ -83,6 +86,7 @@ export const PermissionsList = {
   FIND_ALL_FLIGHT_TICKETS: 'find_all_flight_tickets',
   FIND_FLIGHT_TICKET: 'find_flight_ticket',
 
+  // ==================== TICKET CANCELLATION ====================
   TICKET_CANCELLATION_CREATE: 'ticket_cancellation:create',
   TICKET_CANCELLATION_APPROVE: 'ticket_cancellation:approve',
   TICKET_CANCELLATION_REJECT: 'ticket_cancellation:reject',
