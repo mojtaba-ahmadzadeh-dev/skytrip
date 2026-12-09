@@ -285,7 +285,6 @@ export enum FlightSearchMessages {
   FLIGHT_NOT_FOUND = 'پرواز مورد نظر پیدا نشد یا در حال حاضر قابل رزرو نیست',
 }
 
-
 export enum TicketCancellationMessages {
   // Create
   REQUEST_CREATED = 'درخواست لغو بلیت با موفقیت ثبت شد.',
@@ -329,4 +328,24 @@ export enum TicketCancellationMessages {
   FLIGHT_NOT_FOUND = 'پرواز موردنظر پیدا نشد.',
   FLIGHT_FARE_NOT_FOUND = 'نرخ بلیت موردنظر پیدا نشد.',
   CANCELLATION_NOT_ALLOWED = 'این تعرفه امکان استرداد بلیت را ندارد.',
+
+  USER_NOT_AUTHORIZED_FOR_TICKET = 'این بلیت متعلق به این درخواست لغو نیست.',
+  REFUND_CURRENCY_INVALID = 'واحد پول استرداد معتبر نیست.',
+  REFUND_AMOUNT_EXCEEDS_PAYMENT = 'مبلغ استرداد از مبلغ پرداخت‌شده بیشتر است.',
+  TICKET_CANNOT_BE_CANCELLED = 'وضعیت فعلی بلیت برای استرداد معتبر نیست.',
+  FIND_ALL_TRANSACTIONS_SUCCESS = 'تراکنش‌های کیف پول با موفقیت دریافت شدند.',
+}
+
+export enum WalletMessages {
+  FIND_MY_WALLET_SUCCESS = 'اطلاعات کیف پول با موفقیت دریافت شد.',
+  WALLET_NOT_FOUND = 'کیف پولی برای حساب کاربری شما یافت نشد.',
+  USER_NOT_AUTHENTICATED = 'کاربر احراز هویت نشده است.',
+  FIND_MY_TRANSACTIONS_SUCCESS = 'تاریخچه تراکنش‌های کیف پول با موفقیت دریافت شد.',
+  WALLET_INACTIVE = 'کیف پول غیرفعال است.',
+  WALLET_BALANCE_INVALID = 'موجودی کیف پول معتبر نیست.',
+  WALLET_BALANCE_LIMIT_EXCEEDED = 'موجودی کیف پول از حد مجاز بیشتر می‌شود.',
+  FIND_ALL_TRANSACTIONS_SUCCESS = 'تراکنش‌های کیف پول با موفقیت دریافت شدند.',
+  INVALID_USER_ID = 'شناسه کاربر معتبر نیست.',
+  INVALID_DEPOSIT_AMOUNT = 'مبلغ شارژ کیف پول معتبر نیست.',
+  ADMIN_DEPOSIT_SUCCESS = 'کیف پول کاربر با موفقیت شارژ شد.',
 }
