@@ -94,7 +94,11 @@ export const PermissionsList = {
   TICKET_CANCELLATION_READ: 'ticket_cancellation:read',
   TICKET_CANCELLATION_READ_MY: 'ticket_cancellation:read_my',
 
+  // Wallet
   FIND_MY_WALLET: 'find_my_wallet',
+  FIND_MY_WALLET_TRANSACTIONS: 'wallet:read_my_transactions',
+  FIND_ALL_WALLET_TRANSACTIONS: 'find_all_wallet_transactions',
+  ADMIN_DEPOSIT_WALLET: 'admin_deposit_wallet',
 
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',

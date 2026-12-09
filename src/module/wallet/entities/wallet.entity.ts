@@ -17,7 +17,7 @@ import type { Relation } from 'typeorm';
 @Check('CHK_wallet_balance_non_negative', '"balance" >= 0')
 @Index('UQ_wallet_user_id', ['userId'], { unique: true })
 export class Wallet extends BaseEntity {
-  @Column({ name: 'user_id', type: 'int', unique: true })
+  @Column({ name: 'user_id', type: 'int' })
   userId: number;
   @Column({ type: 'numeric', precision: 20, scale: 0, default: 0 })
   balance: string;

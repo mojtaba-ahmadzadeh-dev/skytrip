@@ -20,7 +20,10 @@ import {
   RejectTicketCancellationDto,
   TicketCancellationQueryDto,
 } from './dto/ticket-cancellation.dto.js';
-import { TicketCancellationMessages } from '../../common/enums/message.enum.js';
+import {
+  TicketCancellationMessages,
+  WalletMessages,
+} from '../../common/enums/message.enum.js';
 import { Flight } from '../flight/entities/flight.entity.js';
 import { FlightFare } from '../flight-fare/entities/flight-fare.entity.js';
 import { PaymentRefundStatus } from '../payment/enums/payment-refund-status.enum.js';
@@ -29,21 +32,12 @@ import { PaymentAttemptStatus } from '../payment/enums/payment-attempt-status.en
 import { Payment } from '../payment/entites/payment.entity.js';
 import { PaymentRefund } from '../payment/entites/payment-refund.entity.js';
 import { PaymentAttempt } from '../payment/entites/payment-attempt.entity.js';
-import { InjectRepository } from '@nestjs/typeorm';
-
-function toMinorUnits(value: string | number): bigint {
-  const [integerPart, decimalPart = ''] = String(value).split('.');
-  const normalizedDecimal = decimalPart.padEnd(2, '0').slice(0, 2);
-
-  return BigInt(integerPart) * 100n + BigInt(normalizedDecimal || '0');
-}
-
-function formatMinorUnits(value: bigint): string {
-  const integerPart = value / 100n;
-  const decimalPart = String(value % 100n).padStart(2, '0');
-
-  return `${integerPart}.${decimalPart}`;
-}
+import { FlightTicketStatus } from '../flight-ticket/enums/flight-ticket-status.enum.js';
+import { WalletTransactionStatus } from '../wallet/enums/wallet-transaction-status.enum.js';
+import { WalletTransactionType } from '../wallet/enums/wallet-transaction-type.enum.js';
+import { Wallet } from '../wallet/entities/wallet.entity.js';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity.js';
+import { formatMinorUnits, parseDecimalToMinorUnits, parseWholeRial, toMinorUnits } from '../../utils/funcs.util.js';
 
 @Injectable({ scope: Scope.REQUEST })
 export class TicketCancellationService {
@@ -198,16 +192,18 @@ export class TicketCancellationService {
     return this.dataSource.transaction(async (manager) => {
       const cancellationRepository = manager.getRepository(TicketCancellation);
       const flightTicketRepository = manager.getRepository(FlightTicket);
+      const bookingRepository = manager.getRepository(Booking);
       const paymentRepository = manager.getRepository(Payment);
       const paymentAttemptRepository = manager.getRepository(PaymentAttempt);
       const paymentRefundRepository = manager.getRepository(PaymentRefund);
+      const walletRepository = manager.getRepository(Wallet);
+      const walletTransactionRepository =
+        manager.getRepository(WalletTransaction);
 
-      // 1. Find and lock cancellation request.
+      // 1. Lock cancellation request.
       const cancellation = await cancellationRepository.findOne({
         where: { id },
-        lock: {
-          mode: 'pessimistic_write',
-        },
+        lock: { mode: 'pessimistic_write' },
       });
 
       if (!cancellation) {
@@ -216,40 +212,35 @@ export class TicketCancellationService {
         );
       }
 
-      // 2. Only pending requests can be approved.
       if (cancellation.status !== TicketCancellationStatus.PENDING) {
         throw new ConflictException(
           TicketCancellationMessages.REQUEST_CANNOT_BE_APPROVED,
         );
       }
 
-      // 3. Validate saved refund snapshot.
-      if (
-        cancellation.refundAmount === null ||
-        cancellation.refundAmount === undefined ||
-        !cancellation.currency
-      ) {
+      if (cancellation.refundAmount === null || !cancellation.currency) {
         throw new ConflictException(
           TicketCancellationMessages.REFUND_INFORMATION_NOT_FOUND,
         );
       }
 
-      const refundAmount = Number(cancellation.refundAmount);
+      // 2. Parse refund amount without floating-point arithmetic.
+      let refundAmount: bigint;
 
-      if (!Number.isFinite(refundAmount) || refundAmount <= 0) {
+      try {
+        refundAmount = parseWholeRial(cancellation.refundAmount);
+      } catch {
         throw new ConflictException(
           TicketCancellationMessages.REFUND_AMOUNT_INVALID,
         );
       }
 
-      // 4. Find and lock related flight ticket.
+      // 3. Lock flight ticket.
       const flightTicket = await flightTicketRepository.findOne({
         where: {
           id: cancellation.flightTicketId,
         },
-        lock: {
-          mode: 'pessimistic_write',
-        },
+        lock: { mode: 'pessimistic_write' },
       });
 
       if (!flightTicket) {
@@ -258,14 +249,38 @@ export class TicketCancellationService {
         );
       }
 
-      // 5. Find and lock successful payment for this booking.
+      if (flightTicket.status !== FlightTicketStatus.ISSUED) {
+        throw new ConflictException(
+          TicketCancellationMessages.TICKET_CANNOT_BE_CANCELLED,
+        );
+      }
+
+      // 4. Lock booking and verify ownership.
+      const booking = await bookingRepository.findOne({
+        where: {
+          id: flightTicket.bookingId,
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!booking) {
+        throw new NotFoundException(
+          TicketCancellationMessages.BOOKING_NOT_FOUND,
+        );
+      }
+
+      if (booking.userId !== cancellation.userId) {
+        throw new ConflictException(
+          TicketCancellationMessages.USER_NOT_AUTHORIZED_FOR_TICKET,
+        );
+      }
+
+      // 5. Lock successful payment.
       const payment = await paymentRepository.findOne({
         where: {
-          bookingId: flightTicket.bookingId,
+          bookingId: booking.id,
         },
-        lock: {
-          mode: 'pessimistic_write',
-        },
+        lock: { mode: 'pessimistic_write' },
       });
 
       if (!payment) {
@@ -280,7 +295,22 @@ export class TicketCancellationService {
         );
       }
 
-      // 6. Ensure that at least one payment attempt was successful.
+      if (payment.userId !== cancellation.userId) {
+        throw new ConflictException(
+          TicketCancellationMessages.USER_NOT_AUTHORIZED_FOR_TICKET,
+        );
+      }
+
+      if (
+        payment.currency !== cancellation.currency ||
+        payment.currency !== 'IRR'
+      ) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_CURRENCY_INVALID,
+        );
+      }
+
+      // 6. Verify successful payment attempt.
       const successfulAttempt = await paymentAttemptRepository.findOne({
         where: {
           paymentId: payment.id,
@@ -294,7 +324,7 @@ export class TicketCancellationService {
         );
       }
 
-      // 7. Prevent duplicate refund.
+      // 7. Prevent duplicate refund for this cancellation.
       const existingRefund = await paymentRefundRepository.findOne({
         where: {
           ticketCancellationId: cancellation.id,
@@ -307,7 +337,88 @@ export class TicketCancellationService {
         );
       }
 
-      // 8. Create payment refund record.
+      // 8. Verify total refunds do not exceed the payment amount.
+      let paymentAmountMinor: bigint;
+
+      try {
+        paymentAmountMinor = parseDecimalToMinorUnits(payment.amount);
+      } catch {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_AMOUNT_INVALID,
+        );
+      }
+
+      const successfulRefunds = await paymentRefundRepository.find({
+        where: {
+          paymentId: payment.id,
+          status: PaymentRefundStatus.SUCCESS,
+        },
+      });
+
+      let previousRefundsMinor = 0n;
+
+      try {
+        for (const refund of successfulRefunds) {
+          previousRefundsMinor += parseDecimalToMinorUnits(refund.amount);
+        }
+      } catch {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_AMOUNT_INVALID,
+        );
+      }
+
+      if (previousRefundsMinor + refundAmount * 100n > paymentAmountMinor) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_AMOUNT_EXCEEDS_PAYMENT,
+        );
+      }
+
+      // 9. Lock the owner's wallet.
+      const wallet = await walletRepository.findOne({
+        where: {
+          userId: cancellation.userId,
+        },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (!wallet) {
+        throw new NotFoundException(WalletMessages.WALLET_NOT_FOUND);
+      }
+
+      if (!wallet.isActive) {
+        throw new ConflictException(WalletMessages.WALLET_INACTIVE);
+      }
+
+      if (wallet.currency !== cancellation.currency) {
+        throw new ConflictException(
+          TicketCancellationMessages.REFUND_CURRENCY_INVALID,
+        );
+      }
+
+      // 10. Calculate wallet balance using BigInt.
+      let balanceBefore: bigint;
+
+      try {
+        if (!/^\d+$/.test(wallet.balance)) {
+          throw new Error('Invalid wallet balance.');
+        }
+
+        balanceBefore = BigInt(wallet.balance);
+      } catch {
+        throw new ConflictException(WalletMessages.WALLET_BALANCE_INVALID);
+      }
+
+      const balanceAfter = balanceBefore + refundAmount;
+
+      if (balanceAfter.toString().length > 20) {
+        throw new ConflictException(
+          WalletMessages.WALLET_BALANCE_LIMIT_EXCEEDED,
+        );
+      }
+
+      const now = new Date();
+
+      // 11. Create payment refund.
       const paymentRefund = paymentRefundRepository.create({
         paymentId: payment.id,
         ticketCancellationId: cancellation.id,
@@ -316,36 +427,87 @@ export class TicketCancellationService {
         status: PaymentRefundStatus.PENDING,
         reason: cancellation.reason,
         gatewayRefundId: null,
-        requestedAt: new Date(),
+        requestedAt: now,
         refundedAt: null,
       });
 
       const savedRefund = await paymentRefundRepository.save(paymentRefund);
 
-      // 9. Approve cancellation request.
+      // 12. Update wallet balance.
+      wallet.balance = balanceAfter.toString();
+
+      await walletRepository.save(wallet);
+
+      // 13. Register wallet refund transaction.
+      const walletTransaction = walletTransactionRepository.create({
+        walletId: wallet.id,
+        type: WalletTransactionType.REFUND,
+        amount: refundAmount.toString(),
+        balanceBefore: balanceBefore.toString(),
+        balanceAfter: balanceAfter.toString(),
+        status: WalletTransactionStatus.SUCCESS,
+        description: `Refund for ticket cancellation ${cancellation.cancellationCode}`,
+        referenceId: String(savedRefund.id),
+      });
+
+      await walletTransactionRepository.save(walletTransaction);
+
+      // 14. Mark payment refund as successful.
+      savedRefund.status = PaymentRefundStatus.SUCCESS;
+      savedRefund.refundedAt = now;
+
+      const completedRefund = await paymentRefundRepository.save(savedRefund);
+
+      // 15. Update flight ticket status.
+      flightTicket.status = FlightTicketStatus.REFUNDED;
+      flightTicket.cancelledAt = now;
+      flightTicket.refundedAt = now;
+
+      await flightTicketRepository.save(flightTicket);
+
+      // 16. Approve cancellation request.
       cancellation.status = TicketCancellationStatus.APPROVED;
       cancellation.reviewedBy = reviewerId;
-      cancellation.reviewedAt = new Date();
+      cancellation.reviewedAt = now;
 
       const savedCancellation = await cancellationRepository.save(cancellation);
 
-      // 10. Return cancellation and refund information.
+      // 17. Return result.
       return {
         message: TicketCancellationMessages.REQUEST_APPROVED,
         data: {
-          id: savedCancellation.id,
-          cancellationCode: savedCancellation.cancellationCode,
-          flightTicketId: savedCancellation.flightTicketId,
-          status: savedCancellation.status,
-          reviewedBy: savedCancellation.reviewedBy,
-          reviewedAt: savedCancellation.reviewedAt,
+          cancellation: {
+            id: savedCancellation.id,
+            cancellationCode: savedCancellation.cancellationCode,
+            status: savedCancellation.status,
+            reviewedBy: savedCancellation.reviewedBy,
+            reviewedAt: savedCancellation.reviewedAt,
+          },
+          ticket: {
+            id: flightTicket.id,
+            ticketNumber: flightTicket.ticketNumber,
+            status: flightTicket.status,
+            refundedAt: flightTicket.refundedAt,
+          },
           refund: {
-            id: savedRefund.id,
-            paymentId: savedRefund.paymentId,
-            amount: savedRefund.amount,
-            currency: savedRefund.currency,
-            status: savedRefund.status,
-            requestedAt: savedRefund.requestedAt,
+            id: completedRefund.id,
+            paymentId: completedRefund.paymentId,
+            amount: completedRefund.amount,
+            currency: completedRefund.currency,
+            status: completedRefund.status,
+            refundedAt: completedRefund.refundedAt,
+          },
+          wallet: {
+            id: wallet.id,
+            balanceBefore: balanceBefore.toString(),
+            refundAmount: refundAmount.toString(),
+            balanceAfter: balanceAfter.toString(),
+            currency: wallet.currency,
+          },
+          transaction: {
+            type: walletTransaction.type,
+            status: walletTransaction.status,
+            referenceId: walletTransaction.referenceId,
           },
         },
       };
