@@ -1,4 +1,3 @@
-
 export const PermissionsList = {
   // ==================== RBAC ====================
   CREATE_ROLE: 'create:role',
@@ -55,8 +54,7 @@ export const PermissionsList = {
   FIND_DELETED_FLIGHT_FARES: 'find_deleted_flight_fares',
   MANAGE_FLIGHT_FARE_CANCELLATION_RULES:
     'manage_flight_fare_cancellation_rules',
-  READ_FLIGHT_FARE_CANCELLATION_RULES:
-    'read_flight_fare_cancellation_rules',
+  READ_FLIGHT_FARE_CANCELLATION_RULES: 'read_flight_fare_cancellation_rules',
 
   // ==================== AIRPORT ====================
   CREATE_AIRPORT: 'create:airport',
@@ -99,6 +97,12 @@ export const PermissionsList = {
   FIND_MY_WALLET_TRANSACTIONS: 'wallet:read_my_transactions',
   FIND_ALL_WALLET_TRANSACTIONS: 'find_all_wallet_transactions',
   ADMIN_DEPOSIT_WALLET: 'admin_deposit_wallet',
+
+  // WithDraw
+  FIND_MY_WITHDRAWALS: 'find_my_withdrawals',
+  CREATE_WITHDRAWAL: 'create_withdrawal',
+  FIND_ALL_WITHDRAWALS: 'find_all_withdrawals',
+  UPDATE_WITHDRAWAL_STATUS: 'withdrawal:update-status',
 
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',
