@@ -35,3 +35,18 @@ export function parseWholeRial(value: string): bigint {
 
   return minorUnits / 100n;
 }
+
+
+export function isValidIranianSheba(sheba: string): boolean {
+  if (!/^IR\d{24}$/.test(sheba)) {
+    return false;
+  }
+
+  const rearranged = `${sheba.slice(4)}${sheba.slice(0, 4)}`;
+
+  const numericIban = rearranged.replace(/[A-Z]/g, (char) =>
+    String(char.charCodeAt(0) - 55),
+  );
+
+  return BigInt(numericIban) % 97n === 1n;
+}

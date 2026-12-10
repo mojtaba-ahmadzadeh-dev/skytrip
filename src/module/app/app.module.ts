@@ -18,6 +18,7 @@ import { FlightTicketModule } from '../flight-ticket/flight-ticket.module.js';
 import { FlightSearchModule } from '../flight-search/flight-search.module.js';
 import { TicketCancellationModule } from '../ticket-cancellation/ticket-cancellation.module.js';
 import { WalletModule } from '../wallet/wallet.module.js';
+import { WithdrawalModule } from '../withdraw/withdraw.module.js';
 
 @Module({
   imports: [
@@ -43,7 +44,8 @@ import { WalletModule } from '../wallet/wallet.module.js';
     FlightTicketModule,
     FlightSearchModule,
     TicketCancellationModule,
-    WalletModule
+    WalletModule,
+    WithdrawalModule
   ],
 })
 export class AppModule {}
