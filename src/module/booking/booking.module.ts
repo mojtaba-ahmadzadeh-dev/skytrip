@@ -1,12 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { JwtService } from '@nestjs/jwt';
+
 import { Booking } from './entities/booking.entity.js';
-import { BookingController } from './booking.controller.js';
-import { BookingService } from './booking.service.js';
 import { BookingPassenger } from './entities/booking.passenger.entity.js';
 import { Flight } from '../flight/entities/flight.entity.js';
 import { Passenger } from '../passenger/entities/passenger.entity.js';
-import { JwtService } from '@nestjs/jwt';
+
+import { Notification } from '../notification/entities/notification.entity.js';
+
+import { BookingController } from './booking.controller.js';
+import { BookingService } from './booking.service.js';
+
 import { UserModule } from '../user/user.module.js';
 
 @Module({
@@ -15,9 +20,10 @@ import { UserModule } from '../user/user.module.js';
       Booking,
       BookingPassenger,
       Flight,
-      Passenger
+      Passenger,
+      Notification,
     ]),
-    UserModule
+    UserModule,
   ],
   controllers: [BookingController],
   providers: [BookingService, JwtService],

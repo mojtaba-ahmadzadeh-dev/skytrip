@@ -377,3 +377,15 @@ export enum WithDrawMessages {
   INVALID_BALANCE_AFTER_WITHDRAWAL = 'موجودی کیف پول پس از برداشت معتبر نیست.',
   CREATE_WITHDRAWAL_SUCCESS = 'درخواست برداشت شما با موفقیت ثبت شد.',
 }
+
+export enum NotificationMessages {
+  USER_NOT_AUTHENTICATED = 'کاربر احراز هویت نشده است.',
+  MY_NOTIFICATIONS_RETRIEVED = 'نوتیفیکیشن‌های شما با موفقیت دریافت شدند.',
+  INVALID_NOTIFICATION_ID = 'شناسه نوتیفیکیشن معتبر نیست.',
+  NOTIFICATION_NOT_FOUND = 'نوتیفیکیشن موردنظر یافت نشد.',
+  NOTIFICATION_ALREADY_READ = 'این نوتیفیکیشن قبلاً خوانده شده است.',
+  NOTIFICATION_MARKED_AS_READ = 'نوتیفیکیشن با موفقیت خوانده شد.',
+  ALL_NOTIFICATIONS_MARKED_AS_READ = 'تمام نوتیفیکیشن‌های خوانده‌نشده با موفقیت خوانده شدند.',
+  UNREAD_COUNT_RETRIEVED = 'تعداد نوتیفیکیشن‌های خوانده‌نشده با موفقیت دریافت شد.',
+  NOTIFICATION_DELETED = 'نوتیفیکیشن با موفقیت حذف شد.',
+}

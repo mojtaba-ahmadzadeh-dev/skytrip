@@ -104,6 +104,14 @@ export const PermissionsList = {
   FIND_ALL_WITHDRAWALS: 'find_all_withdrawals',
   UPDATE_WITHDRAWAL_STATUS: 'withdrawal:update-status',
 
+  // Notifications
+  CREATE_NOTIFICATION: 'create_notification',
+  FIND_MY_NOTIFICATIONS: 'find_my_notifications',
+  MARK_NOTIFICATION_AS_READ: 'mark_notification_as_read',
+  MARK_ALL_NOTIFICATIONS_AS_READ: 'mark_all_notifications_as_read',
+  FIND_MY_UNREAD_NOTIFICATIONS_COUNT: 'find_my_unread_notifications_count',
+  DELETE_MY_NOTIFICATION: 'delete_my_notification',
+
   // ==================== TICKET ====================
   CREATE_TICKET: 'create:ticket',
   FIND_TICKETS: 'find:tickets',

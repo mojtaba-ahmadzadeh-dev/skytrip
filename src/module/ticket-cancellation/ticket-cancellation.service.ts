@@ -6,6 +6,7 @@ import {
   BadRequestException,
   Inject,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
 import { DataSource, In, Repository } from 'typeorm';
@@ -37,18 +38,36 @@ import { WalletTransactionStatus } from '../wallet/enums/wallet-transaction-stat
 import { WalletTransactionType } from '../wallet/enums/wallet-transaction-type.enum.js';
 import { Wallet } from '../wallet/entities/wallet.entity.js';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity.js';
-import { formatMinorUnits, parseDecimalToMinorUnits, parseWholeRial, toMinorUnits } from '../../utils/funcs.util.js';
+import {
+  formatMinorUnits,
+  parseDecimalToMinorUnits,
+  parseWholeRial,
+  toMinorUnits,
+} from '../../utils/funcs.util.js';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Notification } from '../notification/entities/notification.entity.js';
+import { NotificationType } from '../notification/enums/notification-type.enum.js';
+import { NotificationStatus } from '../notification/enums/notification-status.enum.js';
 
 @Injectable({ scope: Scope.REQUEST })
 export class TicketCancellationService {
+  private readonly logger = new Logger(TicketCancellationService.name);
   constructor(
     private readonly dataSource: DataSource,
+    @InjectRepository(Notification)
+    private readonly notificationRepository: Repository<Notification>,
     @Inject(REQUEST)
     private readonly request: Request,
   ) {}
 
   async create(dto: CreateTicketCancellationDto) {
-    const userId = Number(this.request.user?.id ?? this.request.user?.sub);
+    const requestUser = (
+      this.request as Request & {
+        user?: { id?: number; sub?: number };
+      }
+    ).user;
+
+    const userId = Number(requestUser?.sub ?? requestUser?.id);
 
     if (!Number.isInteger(userId) || userId <= 0) {
       throw new UnauthorizedException(
@@ -62,12 +81,12 @@ export class TicketCancellationService {
     const quote = quoteResult.data;
     const cancellationInfo = quote.cancellation;
 
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const flightTicketRepository = manager.getRepository(FlightTicket);
       const bookingRepository = manager.getRepository(Booking);
       const cancellationRepository = manager.getRepository(TicketCancellation);
 
-      // Lock flight ticket to prevent concurrent cancellation requests.
+      // 1. Lock flight ticket to prevent concurrent cancellation requests.
       const flightTicket = await flightTicketRepository.findOne({
         where: {
           id: dto.flightTicketId,
@@ -83,7 +102,7 @@ export class TicketCancellationService {
         );
       }
 
-      // Check ticket ownership through its booking.
+      // 2. Check ticket ownership through its booking.
       const booking = await bookingRepository.findOne({
         where: {
           id: flightTicket.bookingId,
@@ -102,14 +121,14 @@ export class TicketCancellationService {
         );
       }
 
-      // Only issued tickets can be cancelled.
+      // 3. Only issued tickets can be cancelled.
       if (String(flightTicket.status) !== 'issued') {
         throw new BadRequestException(
           TicketCancellationMessages.TICKET_NOT_ISSUED,
         );
       }
 
-      // Check existing active cancellation requests.
+      // 4. Check existing active cancellation requests.
       const activeRequest = await cancellationRepository.findOne({
         where: {
           flightTicketId: flightTicket.id,
@@ -127,12 +146,12 @@ export class TicketCancellationService {
         );
       }
 
-      // Generate unique cancellation code.
+      // 5. Generate unique cancellation code.
       const cancellationCode = `SKYCAN-${Date.now()}-${randomBytes(3)
         .toString('hex')
         .toUpperCase()}`;
 
-      // Create cancellation request with refund snapshot.
+      // 6. Create cancellation request with refund snapshot.
       const cancellation = cancellationRepository.create({
         cancellationCode,
         flightTicketId: flightTicket.id,
@@ -151,6 +170,7 @@ export class TicketCancellationService {
 
       const savedCancellation = await cancellationRepository.save(cancellation);
 
+      // 7. Return cancellation result.
       return {
         message: TicketCancellationMessages.REQUEST_CREATED,
         data: {
@@ -173,6 +193,35 @@ export class TicketCancellationService {
         },
       };
     });
+
+    // 8. Create notification after successful transaction.
+    try {
+      const notification = this.notificationRepository.create({
+        user: { id: userId },
+        title: 'ثبت درخواست لغو بلیت',
+        message: 'درخواست لغو بلیت شما با موفقیت ثبت شد و در انتظار بررسی است.',
+        type: NotificationType.TICKET_CANCELLATION,
+        status: NotificationStatus.UNREAD,
+        referenceType: 'ticket_cancellation',
+        referenceId: String(result.data.id),
+        metadata: {
+          cancellationCode: result.data.cancellationCode,
+          flightTicketId: result.data.flightTicketId,
+          refundAmount: result.data.refund.refundAmount,
+          currency: result.data.refund.currency,
+        },
+        readAt: null,
+      });
+
+      await this.notificationRepository.save(notification);
+    } catch (error) {
+      this.logger.error(
+        `Failed to create notification for ticket cancellation ${result.data.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return result;
   }
   async approve(id: number) {
     const reviewerId = Number(this.request.user?.id ?? this.request.user?.sub);
