@@ -7,6 +7,7 @@ import { TicketCancellationController } from './ticket-cancellation.controller.j
 import { TicketCancellationService } from './ticket-cancellation.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { UserModule } from '../user/user.module.js';
+import { Notification } from '../notification/entities/notification.entity.js';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { UserModule } from '../user/user.module.js';
       TicketCancellation,
       FlightTicket,
       Booking,
+      Notification
     ]),
     UserModule
   ],

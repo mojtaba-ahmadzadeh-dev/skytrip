@@ -6,9 +6,10 @@ import {
   Scope,
   UnauthorizedException,
   Inject,
+  Logger,
 } from '@nestjs/common';
 import { REQUEST } from '@nestjs/core';
-import { DataSource, In } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import type { Request } from 'express';
 import { randomBytes } from 'crypto';
 import { Booking } from './entities/booking.entity.js';
@@ -24,12 +25,18 @@ import {
   MyBookingsQueryDto,
 } from './dto/booking.dto.js';
 import { BookingMessages } from '../../common/enums/message.enum.js';
+import { NotificationType } from '../notification/enums/notification-type.enum.js';
+import { InjectRepository } from '@nestjs/typeorm';
+import { NotificationStatus } from '../notification/enums/notification-status.enum.js';
+import { Notification } from '../notification/entities/notification.entity.js';
 
 @Injectable({ scope: Scope.REQUEST })
 export class BookingService {
+  private readonly logger = new Logger(BookingService.name);
   constructor(
     private readonly dataSource: DataSource,
-
+    @InjectRepository(Notification)
+    private readonly notificationRepository: Repository<Notification>,
     @Inject(REQUEST)
     private readonly request: Request,
   ) {}
@@ -64,7 +71,7 @@ export class BookingService {
       throw new BadRequestException(BookingMessages.INVALID_PASSENGER_IDS);
     }
 
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const bookingRepository = manager.getRepository(Booking);
       const bookingPassengerRepository =
         manager.getRepository(BookingPassenger);
@@ -157,12 +164,12 @@ export class BookingService {
         })
         .andWhere(
           `(
-            booking.status = :confirmed
-            OR (
-              booking.status = :pending
-              AND booking.expiresAt > :now
-            )
-          )`,
+          booking.status = :confirmed
+          OR (
+            booking.status = :pending
+            AND booking.expiresAt > :now
+          )
+        )`,
           {
             confirmed: BookingStatus.CONFIRMED,
             pending: BookingStatus.PENDING,
@@ -209,7 +216,6 @@ export class BookingService {
       const savedBooking = await bookingRepository.save(booking);
 
       // 11. Create booking passengers (snapshot)
-      // Create booking passengers (snapshot)
       const bookingPassengers = passengers.map((passenger) =>
         bookingPassengerRepository.create({
           bookingId: savedBooking.id,
@@ -226,8 +232,6 @@ export class BookingService {
           nationality: passenger.nationality,
         }),
       );
-
-      await bookingPassengerRepository.save(bookingPassengers);
 
       await bookingPassengerRepository.save(bookingPassengers);
 
@@ -248,6 +252,37 @@ export class BookingService {
         },
       };
     });
+
+    // 13. Create notification after successful transaction
+    // 13. Create notification after successful booking
+    try {
+      const notification = this.notificationRepository.create({
+        user: { id: userId },
+        title: 'رزرو موفق',
+        message:
+          'رزرو شما با موفقیت ثبت شد. لطفاً تا ۱۵ دقیقه آینده پرداخت خود را انجام دهید.',
+        type: NotificationType.BOOKING,
+        status: NotificationStatus.UNREAD,
+        referenceType: 'booking',
+        referenceId: String(result.data.id),
+        metadata: {
+          bookingCode: result.data.bookingCode,
+          totalPrice: result.data.totalPrice,
+          currency: result.data.currency,
+          passengerCount: result.data.passengerCount,
+        },
+        readAt: null,
+      });
+
+      await this.notificationRepository.save(notification);
+    } catch (error) {
+      this.logger.error(
+        `Failed to create notification for booking ${result.data.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return result;
   }
   async findMyBookings(query: MyBookingsQueryDto) {
     const requestUser = (
