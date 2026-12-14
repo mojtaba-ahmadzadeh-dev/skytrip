@@ -20,5 +20,8 @@ export enum EntityNames {
   Wallet = "wallet",
   WalletTransaction = "wallet_transaction",
   WithDraw = "withdraw",
-  Notifications = "notifications"
+  Notifications = "notifications",
+  SupportCategory = "support_category",
+  SupportTicket = "support_ticket",
+  SupportMessage = "support_message"
 }
