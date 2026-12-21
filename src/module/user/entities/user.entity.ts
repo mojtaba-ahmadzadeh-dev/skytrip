@@ -15,6 +15,7 @@ import { EntityNames } from '../../../common/enums/entity.enum.js';
 import { OtpEntity } from '../entities/otp.entity.js';
 import { RoleEntity } from '../../RBAC/entities/role.entity.js';
 import { Booking } from '../../booking/entities/booking.entity.js';
+import { Ticket } from '../../tickets/entities/ticket.entity.js';
 @Entity(EntityNames.UserEntity)
 export class User extends BaseEntity {
   @Column({ type: 'varchar', length: 100 })
@@ -43,6 +44,8 @@ export class User extends BaseEntity {
   otp: Relation<OtpEntity>;
   @OneToMany(() => Booking, (booking) => booking.user)
   bookings: Relation<Booking[]>;
+  @OneToMany(() => Ticket, (ticket) => ticket.user)
+  tickets: Relation<Ticket[]>;
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
   @UpdateDateColumn({ type: 'timestamptz' })

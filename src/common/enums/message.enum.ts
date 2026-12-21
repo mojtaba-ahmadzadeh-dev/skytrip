@@ -389,3 +389,40 @@ export enum NotificationMessages {
   UNREAD_COUNT_RETRIEVED = 'تعداد نوتیفیکیشن‌های خوانده‌نشده با موفقیت دریافت شد.',
   NOTIFICATION_DELETED = 'نوتیفیکیشن با موفقیت حذف شد.',
 }
+
+export enum TicketMessages {
+  // Authentication
+  USER_NOT_AUTHENTICATED = 'اطلاعات کاربر احراز هویت‌شده معتبر نیست.',
+
+  // Create Ticket
+  TICKET_CREATED = 'تیکت با موفقیت ایجاد شد.',
+  USER_NOT_FOUND = 'کاربر موردنظر پیدا نشد.',
+
+  // Find Tickets
+  TICKETS_RETRIEVED = 'لیست تمام تیکت‌ها با موفقیت دریافت شد.',
+  MY_TICKETS_RETRIEVED = 'لیست تیکت‌های شما با موفقیت دریافت شد.',
+  TICKET_RETRIEVED = 'اطلاعات تیکت با موفقیت دریافت شد.',
+  TICKET_NOT_FOUND = 'تیکت موردنظر پیدا نشد.',
+
+  // Update Ticket
+  TICKET_UPDATED = 'تیکت با موفقیت ویرایش شد.',
+  NO_TICKET_CHANGES = 'حداقل یک فیلد برای ویرایش ارسال کنید.',
+  TICKET_UPDATE_FORBIDDEN = 'شما اجازه ویرایش این تیکت را ندارید.',
+  TICKET_CANNOT_BE_UPDATED = 'امکان ویرایش تیکت بسته‌شده یا حل‌شده وجود ندارد.',
+
+  // Update Ticket Status
+  TICKET_STATUS_UPDATED = 'وضعیت تیکت با موفقیت تغییر کرد.',
+
+  // Update Ticket Priority
+  TICKET_PRIORITY_UPDATED = 'اولویت تیکت با موفقیت تغییر کرد.',
+
+  // Delete Ticket
+  TICKET_DELETED = 'تیکت با موفقیت حذف شد.',
+  TICKET_DELETE_FORBIDDEN = 'شما اجازه حذف این تیکت را ندارید.',
+
+  // Close Ticket
+  TICKET_CLOSED = 'تیکت با موفقیت بسته شد.',
+  TICKET_CLOSE_FORBIDDEN = 'شما اجازه بستن این تیکت را ندارید.',
+  TICKET_ALREADY_CLOSED = 'این تیکت قبلاً بسته شده است.',
+  TICKET_ALREADY_RESOLVED = 'این تیکت قبلاً حل شده است و نیازی به بستن مجدد ندارد.',
+}

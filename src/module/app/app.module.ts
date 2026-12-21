@@ -20,6 +20,7 @@ import { TicketCancellationModule } from '../ticket-cancellation/ticket-cancella
 import { WalletModule } from '../wallet/wallet.module.js';
 import { WithdrawalModule } from '../withdraw/withdraw.module.js';
 import { NotificationModule } from '../notification/notification.module.js';
+import { TicketsModule } from '../tickets/tickets.module.js';
 
 @Module({
   imports: [
@@ -47,7 +48,8 @@ import { NotificationModule } from '../notification/notification.module.js';
     TicketCancellationModule,
     WalletModule,
     WithdrawalModule,
-    NotificationModule
+    NotificationModule,
+    TicketsModule
   ],
 })
 export class AppModule {}
