@@ -56,6 +56,15 @@ export const PermissionsList = {
     'manage_flight_fare_cancellation_rules',
   READ_FLIGHT_FARE_CANCELLATION_RULES: 'read_flight_fare_cancellation_rules',
 
+  // ==================== CHAT ====================
+  CREATE_CHAT_ROOM: 'create_chat_room',
+  FIND_MY_CHAT_ROOMS: 'find_my_chat_rooms',
+  FIND_CHAT_ROOM: 'find_chat_room',
+  FIND_CHAT_MESSAGES: 'find_chat_messages',
+  MARK_CHAT_MESSAGES_AS_READ: 'mark_chat_messages_as_read',
+  FIND_CHAT_UNREAD_COUNT: 'find_chat_unread_count',
+  CLOSE_CHAT_ROOM: 'close_chat_room',
+
   // ==================== AIRPORT ====================
   CREATE_AIRPORT: 'create:airport',
   FIND_AIRPORTS: 'find:airports',

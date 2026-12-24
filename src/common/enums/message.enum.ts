@@ -426,3 +426,21 @@ export enum TicketMessages {
   TICKET_ALREADY_CLOSED = 'این تیکت قبلاً بسته شده است.',
   TICKET_ALREADY_RESOLVED = 'این تیکت قبلاً حل شده است و نیازی به بستن مجدد ندارد.',
 }
+
+export enum ChatMessages {
+  ROOM_CREATED = 'اتاق گفتگوی خصوصی با موفقیت ایجاد شد.',
+  ROOM_ALREADY_EXISTS = 'اتاق گفتگوی خصوصی از قبل وجود دارد.',
+  ROOM_RETRIEVED = 'اتاق گفتگوی خصوصی با موفقیت دریافت شد.',
+  USER_NOT_FOUND = 'کاربر موردنظر پیدا نشد.',
+  CANNOT_CHAT_WITH_SELF = 'امکان ایجاد گفتگو با خودتان وجود ندارد.',
+  MY_ROOMS_FETCHED = 'لیست گفتگوهای شما با موفقیت دریافت شد.',
+  UNAUTHORIZED = 'شما اجازه دسترسی به این بخش را ندارید.',
+  ROOM_FETCHED = 'اطلاعات اتاق گفتگو با موفقیت دریافت شد.',
+  ROOM_NOT_FOUND = 'اتاق گفتگوی موردنظر پیدا نشد.',
+  MESSAGE_SENT = 'پیام با موفقیت ارسال شد.',
+  MESSAGES_FETCHED = 'پیام‌های گفتگو با موفقیت دریافت شدند.',
+  MESSAGES_MARKED_AS_READ = 'پیام‌های اتاق با موفقیت خوانده شدند.',
+  UNREAD_COUNT_FETCHED = 'تعداد پیام‌های خوانده‌نشده با موفقیت دریافت شد.',
+  ROOM_CLOSED = 'اتاق گفتگو با موفقیت بسته شد.',
+  ROOM_ALREADY_CLOSED = 'این اتاق گفتگو قبلاً بسته شده است.',
+}
