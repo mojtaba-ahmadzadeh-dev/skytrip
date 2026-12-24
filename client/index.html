@@ -1,0 +1,1501 @@
+```html
+<!doctype html>
+<html lang="fa" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SkyTrip | Support Chat</title>
+
+    <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        --primary: #2563eb;
+        --primary-dark: #1d4ed8;
+        --background: #f1f5f9;
+        --surface: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --success: #16a34a;
+        --danger: #dc2626;
+      }
+
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: 'Vazirmatn', sans-serif;
+        background: var(--background);
+        color: var(--text);
+        height: 100vh;
+        overflow: hidden;
+      }
+
+      button,
+      input,
+      textarea {
+        font-family: inherit;
+      }
+
+      button {
+        cursor: pointer;
+        border: none;
+      }
+
+      .app {
+        width: 100%;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* HEADER */
+
+      .header {
+        height: 72px;
+        min-height: 72px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 28px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 13px;
+        background: var(--primary);
+        color: white;
+        display: grid;
+        place-items: center;
+        font-size: 22px;
+        font-weight: 800;
+      }
+
+      .brand h2 {
+        font-size: 17px;
+      }
+
+      .brand p {
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .connection {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        background: #f8fafc;
+        padding: 9px 13px;
+        border-radius: 20px;
+      }
+
+      .connection-dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #94a3b8;
+      }
+
+      .connection.online .connection-dot {
+        background: var(--success);
+        box-shadow: 0 0 0 4px #dcfce7;
+      }
+
+      .connection.offline .connection-dot {
+        background: var(--danger);
+      }
+
+      .role-badge {
+        background: #eff6ff;
+        color: var(--primary);
+        padding: 7px 13px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      /* MAIN */
+
+      .main {
+        flex: 1;
+        display: flex;
+        min-height: 0;
+        padding: 18px;
+        gap: 16px;
+      }
+
+      /* SIDEBAR */
+
+      .sidebar {
+        width: 340px;
+        min-width: 300px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .sidebar-header {
+        padding: 20px;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .sidebar-header h3 {
+        font-size: 16px;
+        margin-bottom: 5px;
+      }
+
+      .sidebar-header p {
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .search-box {
+        margin-top: 15px;
+        width: 100%;
+        padding: 11px 13px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        outline: none;
+        background: #f8fafc;
+        font-size: 12px;
+      }
+
+      .search-box:focus {
+        border-color: var(--primary);
+      }
+
+      .room-list {
+        flex: 1;
+        overflow-y: auto;
+      }
+
+      .room-item {
+        padding: 17px;
+        display: flex;
+        gap: 12px;
+        cursor: pointer;
+        border-bottom: 1px solid #f1f5f9;
+        transition: 0.2s;
+      }
+
+      .room-item:hover {
+        background: #f8fafc;
+      }
+
+      .room-item.active {
+        background: #eff6ff;
+        border-right: 3px solid var(--primary);
+      }
+
+      .room-avatar {
+        width: 43px;
+        height: 43px;
+        flex-shrink: 0;
+        background: #dbeafe;
+        color: var(--primary);
+        border-radius: 12px;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+      }
+
+      .room-info {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .room-info h4 {
+        font-size: 13px;
+        margin-bottom: 5px;
+      }
+
+      .room-info p {
+        font-size: 11px;
+        color: var(--muted);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .room-meta {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+
+      .empty-rooms {
+        padding: 35px 15px;
+        text-align: center;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* CHAT */
+
+      .chat-panel {
+        flex: 1;
+        min-width: 0;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .chat-header {
+        min-height: 76px;
+        border-bottom: 1px solid var(--border);
+        padding: 15px 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .chat-user {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .chat-user h3 {
+        font-size: 14px;
+      }
+
+      .chat-user p {
+        color: var(--muted);
+        font-size: 11px;
+        margin-top: 3px;
+      }
+
+      .ticket-status {
+        padding: 6px 12px;
+        border-radius: 7px;
+        background: #dcfce7;
+        color: #15803d;
+        font-size: 11px;
+      }
+
+      .ticket-status.closed {
+        background: #fee2e2;
+        color: #b91c1c;
+      }
+
+      /* MESSAGES */
+
+      .messages {
+        flex: 1;
+        padding: 24px;
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        background: #f8fafc;
+      }
+
+      .welcome {
+        margin: auto;
+        text-align: center;
+        color: var(--muted);
+      }
+
+      .welcome-icon {
+        font-size: 48px;
+        margin-bottom: 12px;
+      }
+
+      .welcome h3 {
+        color: var(--text);
+        font-size: 16px;
+        margin-bottom: 7px;
+      }
+
+      .welcome p {
+        font-size: 12px;
+      }
+
+      .message-row {
+        display: flex;
+        width: 100%;
+      }
+
+      .message-row.mine {
+        justify-content: flex-start;
+      }
+
+      .message-row.theirs {
+        justify-content: flex-end;
+      }
+
+      .message-content {
+        max-width: 68%;
+      }
+
+      .message-sender {
+        font-size: 10px;
+        color: var(--muted);
+        margin: 0 8px 5px;
+      }
+
+      .message-row.mine .message-sender {
+        text-align: right;
+      }
+
+      .message-row.theirs .message-sender {
+        text-align: left;
+      }
+
+      .bubble {
+        padding: 12px 15px;
+        border-radius: 14px;
+        font-size: 13px;
+        line-height: 1.9;
+        word-break: break-word;
+        white-space: pre-wrap;
+      }
+
+      .message-row.mine .bubble {
+        background: var(--primary);
+        color: white;
+        border-bottom-right-radius: 3px;
+      }
+
+      .message-row.theirs .bubble {
+        background: white;
+        border: 1px solid var(--border);
+        border-bottom-left-radius: 3px;
+      }
+
+      .message-time {
+        font-size: 9px;
+        color: var(--muted);
+        margin: 5px 7px 0;
+      }
+
+      /* INPUT */
+
+      .chat-input-area {
+        padding: 17px 20px;
+        border-top: 1px solid var(--border);
+        background: white;
+      }
+
+      .input-wrapper {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+      }
+
+      .message-input {
+        flex: 1;
+        resize: none;
+        min-height: 48px;
+        max-height: 130px;
+        padding: 13px 15px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        outline: none;
+        font-size: 13px;
+        background: #f8fafc;
+      }
+
+      .message-input:focus {
+        border-color: var(--primary);
+        background: white;
+      }
+
+      .send-btn {
+        height: 48px;
+        min-width: 95px;
+        border-radius: 11px;
+        background: var(--primary);
+        color: white;
+        font-size: 12px;
+        font-weight: 700;
+        transition: 0.2s;
+      }
+
+      .send-btn:hover {
+        background: var(--primary-dark);
+      }
+
+      .send-btn:disabled {
+        background: #94a3b8;
+        cursor: not-allowed;
+      }
+
+      .input-hint {
+        font-size: 10px;
+        color: var(--muted);
+        margin-top: 9px;
+      }
+
+      /* LOGIN */
+
+      .login-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        background: rgba(15, 23, 42, 0.55);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .login-card {
+        background: white;
+        width: 100%;
+        max-width: 420px;
+        border-radius: 18px;
+        padding: 30px;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
+      }
+
+      .login-card h2 {
+        font-size: 20px;
+        margin-bottom: 8px;
+      }
+
+      .login-card > p {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 22px;
+      }
+
+      .field {
+        margin-bottom: 15px;
+      }
+
+      .field label {
+        display: block;
+        font-size: 12px;
+        margin-bottom: 8px;
+        font-weight: 600;
+      }
+
+      .field input {
+        width: 100%;
+        height: 45px;
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 0 12px;
+        outline: none;
+        font-size: 12px;
+        direction: ltr;
+        text-align: left;
+      }
+
+      .field input:focus {
+        border-color: var(--primary);
+      }
+
+      .connect-btn {
+        width: 100%;
+        height: 46px;
+        background: var(--primary);
+        color: white;
+        border-radius: 9px;
+        font-weight: 700;
+        margin-top: 5px;
+      }
+
+      .connect-btn:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+
+      .login-error {
+        color: var(--danger);
+        font-size: 11px;
+        margin-top: 12px;
+        line-height: 1.8;
+      }
+
+      /* USER ROOM INPUT */
+
+      .user-room-box {
+        padding: 15px;
+        border-bottom: 1px solid var(--border);
+        display: none;
+      }
+
+      .user-room-box input {
+        width: 100%;
+        height: 42px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0 12px;
+        outline: none;
+        direction: ltr;
+        margin-bottom: 9px;
+      }
+
+      .user-room-box button {
+        width: 100%;
+        height: 39px;
+        background: var(--primary);
+        color: white;
+        border-radius: 8px;
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 22px;
+        left: 22px;
+        background: #0f172a;
+        color: white;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-size: 12px;
+        z-index: 20;
+        opacity: 0;
+        transform: translateY(15px);
+        transition: 0.25s;
+        pointer-events: none;
+        max-width: 90%;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media (max-width: 850px) {
+        .main {
+          padding: 9px;
+          gap: 8px;
+        }
+
+        .sidebar {
+          width: 250px;
+          min-width: 220px;
+        }
+
+        .message-content {
+          max-width: 85%;
+        }
+      }
+
+      @media (max-width: 600px) {
+        body {
+          overflow: auto;
+        }
+
+        .app {
+          height: 100dvh;
+        }
+
+        .header {
+          padding: 0 12px;
+        }
+
+        .header-actions {
+          gap: 7px;
+        }
+
+        .role-badge {
+          font-size: 10px;
+        }
+
+        .main {
+          flex-direction: column;
+          overflow: auto;
+        }
+
+        .sidebar {
+          width: 100%;
+          min-width: 0;
+          max-height: 220px;
+          flex-shrink: 0;
+        }
+
+        .chat-panel {
+          min-height: 450px;
+          flex: 1;
+        }
+
+        .messages {
+          padding: 15px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="app">
+      <!-- HEADER -->
+
+      <header class="header">
+        <div class="brand">
+          <div class="brand-icon">S</div>
+
+          <div>
+            <h2>SkyTrip Support</h2>
+            <p>مرکز ارتباط با پشتیبانی</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <div class="connection offline" id="connection">
+            <span class="connection-dot"></span>
+            <span id="connectionText">قطع اتصال</span>
+          </div>
+
+          <div class="role-badge" id="roleBadge">احراز هویت نشده</div>
+        </div>
+      </header>
+
+      <!-- MAIN -->
+
+      <main class="main">
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+          <div class="sidebar-header">
+            <h3 id="sidebarTitle">گفتگوها</h3>
+            <p id="sidebarDescription">لیست گفتگوهای پشتیبانی</p>
+
+            <input
+              type="text"
+              class="search-box"
+              id="roomSearch"
+              placeholder="جستجوی گفتگو..."
+            />
+          </div>
+
+          <div class="user-room-box" id="userRoomBox">
+            <input
+              type="number"
+              id="roomIdInput"
+              placeholder="شناسه اتاق گفتگو"
+              min="1"
+            />
+
+            <button id="joinRoomBtn">ورود به گفتگو</button>
+          </div>
+
+          <div class="room-list" id="roomList">
+            <div class="empty-rooms">هنوز گفتگویی انتخاب نشده است.</div>
+          </div>
+        </aside>
+
+        <!-- CHAT PANEL -->
+
+        <section class="chat-panel">
+          <div class="chat-header">
+            <div class="chat-user">
+              <div class="room-avatar">S</div>
+
+              <div>
+                <h3 id="chatTitle">گفتگوی پشتیبانی</h3>
+                <p id="chatSubtitle">برای شروع یک گفتگو انتخاب کنید.</p>
+              </div>
+            </div>
+
+            <div class="ticket-status" id="ticketStatus">بدون گفتگو</div>
+          </div>
+
+          <div class="messages" id="messages">
+            <div class="welcome">
+              <div class="welcome-icon">💬</div>
+              <h3>به پشتیبانی SkyTrip خوش آمدید</h3>
+              <p>برای مشاهده پیام‌ها، یک گفتگو را انتخاب کنید.</p>
+            </div>
+          </div>
+
+          <div class="chat-input-area">
+            <div class="input-wrapper">
+              <textarea
+                class="message-input"
+                id="messageInput"
+                placeholder="پیام خود را بنویسید..."
+                maxlength="5000"
+                disabled
+              ></textarea>
+
+              <button class="send-btn" id="sendBtn" disabled>ارسال پیام</button>
+            </div>
+
+            <p class="input-hint">حداکثر طول پیام ۵۰۰۰ کاراکتر است.</p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- LOGIN -->
+
+    <div class="login-overlay" id="loginOverlay">
+      <div class="login-card">
+        <h2>اتصال به سیستم پشتیبانی</h2>
+
+        <p>
+          برای اتصال به سرور SkyTrip توکن JWT خود را وارد کنید. در صورت استفاده
+          از کوکی، فیلد توکن را خالی بگذارید.
+        </p>
+
+        <div class="field">
+          <label>آدرس سرور</label>
+
+          <input
+            id="serverUrl"
+            type="text"
+            value="http://localhost:3000"
+            placeholder="http://localhost:3000"
+          />
+        </div>
+
+        <div class="field">
+          <label>Access Token</label>
+
+          <input
+            id="tokenInput"
+            type="password"
+            placeholder="JWT Access Token"
+          />
+        </div>
+
+        <button class="connect-btn" id="connectBtn">اتصال به پشتیبانی</button>
+
+        <div class="login-error" id="loginError"></div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      // ==================================================
+      // CONFIG
+      // ==================================================
+
+      let socket = null;
+
+      let currentUser = null;
+
+      let currentRoomId = null;
+
+      let currentTicketId = null;
+
+      let currentRoom = null;
+
+      let supportRooms = [];
+
+      let isSupport = false;
+
+      let isConnected = false;
+
+      let messageHistory = [];
+
+      let pendingRoomId = null;
+
+      const $ = (id) => document.getElementById(id);
+
+      // ==================================================
+      // DOM
+      // ==================================================
+
+      const connection = $('connection');
+
+      const connectionText = $('connectionText');
+
+      const roleBadge = $('roleBadge');
+
+      const roomList = $('roomList');
+
+      const messages = $('messages');
+
+      const messageInput = $('messageInput');
+
+      const sendBtn = $('sendBtn');
+
+      const chatTitle = $('chatTitle');
+
+      const chatSubtitle = $('chatSubtitle');
+
+      const ticketStatus = $('ticketStatus');
+
+      const loginOverlay = $('loginOverlay');
+
+      const loginError = $('loginError');
+
+      // ==================================================
+      // HELPERS
+      // ==================================================
+
+      function showToast(message) {
+        const toast = $('toast');
+
+        toast.textContent = message;
+
+        toast.classList.add('show');
+
+        setTimeout(() => {
+          toast.classList.remove('show');
+        }, 3000);
+      }
+
+      function setConnectionStatus(online) {
+        isConnected = online;
+
+        connection.className = online
+          ? 'connection online'
+          : 'connection offline';
+
+        connectionText.textContent = online ? 'متصل' : 'قطع اتصال';
+
+        updateInputState();
+      }
+
+      function updateInputState() {
+        const canSend =
+          isConnected &&
+          currentRoomId !== null &&
+          currentRoom?.status === 'open' &&
+          currentRoom?.ticketStatus !== 'closed' &&
+          currentRoom?.ticketStatus !== 'resolved';
+
+        messageInput.disabled = !canSend;
+
+        sendBtn.disabled = !canSend;
+      }
+
+      function formatDate(date) {
+        if (!date) return '';
+
+        const value = new Date(date);
+
+        if (Number.isNaN(value.getTime())) return '';
+
+        return value.toLocaleTimeString('fa-IR', {
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+      }
+
+      function getStatusLabel(status) {
+        const statuses = {
+          open: 'باز',
+          closed: 'بسته',
+          resolved: 'حل شده',
+          pending: 'در انتظار',
+          in_progress: 'در حال بررسی',
+        };
+
+        return (
+          statuses[String(status || '').toLowerCase()] || status || 'نامشخص'
+        );
+      }
+
+      function getTicketTitle(room) {
+        return room?.ticket?.title || room?.title || `گفتگوی شماره ${room?.id}`;
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? '').replace(/[&<>"']/g, (char) => {
+          const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;',
+          };
+
+          return map[char];
+        });
+      }
+
+      // ==================================================
+      // CONNECT SOCKET
+      // ==================================================
+
+      function connectSocket() {
+        const serverUrl = $('serverUrl').value.trim();
+
+        const token = $('tokenInput').value.trim();
+
+        if (!serverUrl) {
+          loginError.textContent = 'آدرس سرور الزامی است.';
+
+          return;
+        }
+
+        if (socket) {
+          socket.disconnect();
+
+          socket = null;
+        }
+
+        loginError.textContent = '';
+
+        $('connectBtn').disabled = true;
+
+        $('connectBtn').textContent = 'در حال اتصال...';
+
+        const options = {
+          namespace: '/chat',
+
+          transports: ['websocket', 'polling'],
+
+          withCredentials: true,
+
+          reconnection: true,
+
+          reconnectionAttempts: 5,
+
+          reconnectionDelay: 1500,
+        };
+
+        if (token) {
+          options.auth = {
+            token: token,
+          };
+        }
+
+        socket = io(`${serverUrl.replace(/\/$/, '')}/chat`, options);
+
+        registerSocketEvents();
+      }
+
+      // ==================================================
+      // SOCKET EVENTS
+      // ==================================================
+
+      function registerSocketEvents() {
+        socket.on('connect', () => {
+          console.log('Socket connected:', socket.id);
+
+          setConnectionStatus(true);
+        });
+
+        socket.on('disconnect', (reason) => {
+          console.log('Socket disconnected:', reason);
+
+          setConnectionStatus(false);
+
+          showToast('ارتباط با سرور قطع شد.');
+        });
+
+        socket.on('connect_error', (error) => {
+          console.error('Connection error:', error);
+
+          loginError.textContent = 'اتصال برقرار نشد: ' + error.message;
+
+          $('connectBtn').disabled = false;
+
+          $('connectBtn').textContent = 'اتصال مجدد';
+        });
+
+        // AUTHENTICATION SUCCESS
+
+        socket.on('chat:connected', (response) => {
+          console.log('CHAT CONNECTED:', response);
+
+          currentUser = {
+            id: response.userId,
+            roles: response.roles || [],
+          };
+
+          isSupport = response.isSupport === true;
+
+          loginOverlay.classList.add('hidden');
+
+          $('connectBtn').disabled = false;
+
+          $('connectBtn').textContent = 'اتصال به پشتیبانی';
+
+          roleBadge.textContent = isSupport ? 'پنل پشتیبان' : 'پنل کاربر';
+
+          $('sidebarTitle').textContent = isSupport
+            ? 'گفتگوهای کاربران'
+            : 'گفتگوی من';
+
+          $('sidebarDescription').textContent = isSupport
+            ? 'مدیریت گفتگوهای پشتیبانی'
+            : 'ورود به اتاق گفتگوی پشتیبانی';
+
+          $('userRoomBox').style.display = isSupport ? 'none' : 'block';
+
+          if (isSupport) {
+            requestSupportRooms();
+          }
+
+          showToast(response.message || 'احراز هویت موفق بود.');
+        });
+
+        // AUTHENTICATION / GENERAL ERROR
+
+        socket.on('chat:error', (response) => {
+          console.error('CHAT ERROR:', response);
+
+          showToast(response.message || 'خطای سیستم گفتگو');
+
+          if (!isConnected) {
+            loginError.textContent =
+              response.message || 'احراز هویت ناموفق بود.';
+
+            loginOverlay.classList.remove('hidden');
+
+            $('connectBtn').disabled = false;
+
+            $('connectBtn').textContent = 'اتصال مجدد';
+          }
+        });
+
+        // SUPPORT ROOMS
+
+        socket.on('chat:support-rooms', (response) => {
+          console.log('SUPPORT ROOMS:', response);
+
+          if (!response.success) return;
+
+          supportRooms = response.data || [];
+
+          renderRooms();
+        });
+
+        // ROOM JOINED
+
+        socket.on('chat:joined-room', (response) => {
+          console.log('JOINED ROOM:', response);
+
+          if (!response.success) return;
+
+          currentRoomId = Number(response.roomId);
+
+          currentTicketId = response.ticketId;
+
+          currentRoom = {
+            id: currentRoomId,
+
+            status: response.status,
+
+            ticketStatus: response.ticketStatus,
+          };
+
+          chatTitle.textContent = response.title || `گفتگوی ${currentRoomId}`;
+
+          chatSubtitle.textContent = `شناسه اتاق: ${currentRoomId} | تیکت: ${currentTicketId}`;
+
+          ticketStatus.textContent = getStatusLabel(response.ticketStatus);
+
+          ticketStatus.classList.toggle(
+            'closed',
+            ['closed', 'resolved'].includes(
+              String(response.ticketStatus).toLowerCase(),
+            ) || String(response.status).toLowerCase() !== 'open',
+          );
+
+          updateInputState();
+
+          clearMessages();
+
+          // History must be requested after successful room join.
+
+          requestHistory(currentRoomId);
+
+          renderRooms();
+
+          showToast('وارد اتاق گفتگو شدید.');
+        });
+
+        // LEFT ROOM
+
+        socket.on('chat:left-room', (response) => {
+          console.log('LEFT ROOM:', response);
+        });
+
+        // MESSAGE HISTORY
+
+        socket.on('chat:history', (response) => {
+          console.log('CHAT HISTORY:', response);
+
+          if (!response.success) return;
+
+          if (Number(response.roomId) !== Number(currentRoomId)) return;
+
+          messageHistory = response.data || [];
+
+          clearMessages();
+
+          messageHistory.forEach((message) => {
+            renderMessage(message);
+          });
+
+          scrollToBottom();
+        });
+
+        // NEW MESSAGE
+
+        socket.on('chat:new-message', (message) => {
+          console.log('NEW MESSAGE:', message);
+
+          if (Number(message.roomId) !== Number(currentRoomId)) {
+            return;
+          }
+
+          // Avoid duplicate messages.
+
+          const exists = messageHistory.some(
+            (item) => Number(item.id) === Number(message.id),
+          );
+
+          if (exists) return;
+
+          messageHistory.push(message);
+
+          renderMessage(message);
+
+          scrollToBottom();
+        });
+
+        // MESSAGE SENT CONFIRMATION
+
+        socket.on('chat:message-sent', (response) => {
+          console.log('MESSAGE SENT:', response);
+        });
+
+        // ROOM ACTIVITY FOR SUPPORT
+
+        socket.on('chat:room-updated', (response) => {
+          console.log('ROOM UPDATED:', response);
+
+          if (!isSupport) return;
+
+          requestSupportRooms();
+
+          updateRoomActivity(response);
+        });
+      }
+
+      // ==================================================
+      // SUPPORT ROOM REQUEST
+      // ==================================================
+
+      function requestSupportRooms() {
+        if (!socket || !isConnected || !isSupport) return;
+
+        socket.emit('chat:get-support-rooms');
+      }
+
+      // ==================================================
+      // RENDER ROOMS
+      // ==================================================
+
+      function renderRooms() {
+        const search = $('roomSearch').value.trim().toLowerCase();
+
+        roomList.innerHTML = '';
+
+        const filteredRooms = supportRooms.filter((room) => {
+          const title = getTicketTitle(room).toLowerCase();
+
+          return (
+            title.includes(search) ||
+            String(room.id).includes(search) ||
+            String(room.ticketId || '').includes(search)
+          );
+        });
+
+        if (!filteredRooms.length) {
+          roomList.innerHTML = `
+        <div class="empty-rooms">
+          گفتگویی پیدا نشد.
+        </div>
+      `;
+
+          return;
+        }
+
+        filteredRooms.forEach((room) => {
+          const item = document.createElement('div');
+
+          item.className = 'room-item';
+
+          if (Number(room.id) === Number(currentRoomId)) {
+            item.classList.add('active');
+          }
+
+          const title = getTicketTitle(room);
+
+          const status = getStatusLabel(room.status);
+
+          item.innerHTML = `
+
+        <div class="room-avatar">
+          ${escapeHtml(String(room.id))}
+        </div>
+
+        <div class="room-info">
+
+          <h4>${escapeHtml(title)}</h4>
+
+          <p>
+            شناسه تیکت:
+            ${escapeHtml(room.ticketId)}
+          </p>
+
+          <div class="room-meta">
+            وضعیت گفتگو: ${escapeHtml(status)}
+          </div>
+
+        </div>
+
+      `;
+
+          item.addEventListener('click', () => {
+            joinRoom(Number(room.id));
+          });
+
+          roomList.appendChild(item);
+        });
+      }
+
+      // ==================================================
+      // JOIN ROOM
+      // ==================================================
+
+      function joinRoom(roomId) {
+        if (!socket || !isConnected) {
+          showToast('ابتدا به سرور متصل شوید.');
+
+          return;
+        }
+
+        if (!Number.isInteger(roomId) || roomId <= 0) {
+          showToast('شناسه اتاق معتبر نیست.');
+
+          return;
+        }
+
+        if (currentRoomId === roomId) return;
+
+        pendingRoomId = roomId;
+
+        // Leave previous room before joining the next one.
+
+        if (currentRoomId !== null) {
+          socket.emit('chat:leave-room', {
+            roomId: currentRoomId,
+          });
+        }
+
+        currentRoomId = null;
+
+        currentTicketId = null;
+
+        currentRoom = null;
+
+        messageHistory = [];
+
+        updateInputState();
+
+        clearMessages();
+
+        socket.emit('chat:join-room', {
+          roomId,
+        });
+      }
+
+      // ==================================================
+      // USER JOIN ROOM
+      // ==================================================
+
+      $('joinRoomBtn').addEventListener('click', () => {
+        const roomId = Number($('roomIdInput').value);
+
+        joinRoom(roomId);
+      });
+
+      // ==================================================
+      // GET HISTORY
+      // ==================================================
+
+      function requestHistory(roomId) {
+        if (!socket || !isConnected) return;
+
+        socket.emit('chat:get-history', {
+          roomId,
+
+          page: 1,
+
+          limit: 100,
+        });
+      }
+
+      // ==================================================
+      // SEND MESSAGE
+      // ==================================================
+
+      function sendMessage() {
+        const content = messageInput.value.trim();
+
+        if (!content) return;
+
+        if (!currentRoomId) {
+          showToast('ابتدا وارد یک اتاق گفتگو شوید.');
+
+          return;
+        }
+
+        if (!isConnected) {
+          showToast('اتصال به سرور برقرار نیست.');
+
+          return;
+        }
+
+        if (content.length > 5000) {
+          showToast('متن پیام بیشتر از ۵۰۰۰ کاراکتر است.');
+
+          return;
+        }
+
+        socket.emit('chat:send-message', {
+          roomId: currentRoomId,
+
+          content,
+        });
+
+        messageInput.value = '';
+
+        messageInput.focus();
+      }
+
+      sendBtn.addEventListener('click', sendMessage);
+
+      messageInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.shiftKey) {
+          event.preventDefault();
+
+          sendMessage();
+        }
+      });
+
+      // ==================================================
+      // RENDER MESSAGE
+      // ==================================================
+
+      function renderMessage(message) {
+        const senderId = Number(message.senderId);
+
+        const mine = senderId === Number(currentUser?.id);
+
+        const row = document.createElement('div');
+
+        row.className = mine ? 'message-row mine' : 'message-row theirs';
+
+        const senderName = mine
+          ? 'شما'
+          : String(message.senderType).toUpperCase() === 'ADMIN'
+            ? 'پشتیبان'
+            : 'کاربر';
+
+        row.innerHTML = `
+
+      <div class="message-content">
+
+        <div class="message-sender">
+          ${senderName}
+        </div>
+
+        <div class="bubble">
+          ${escapeHtml(message.content)}
+        </div>
+
+        <div class="message-time">
+          ${escapeHtml(formatDate(message.createdAt))}
+        </div>
+
+      </div>
+
+    `;
+
+        messages.appendChild(row);
+      }
+
+      // ==================================================
+      // CLEAR MESSAGES
+      // ==================================================
+
+      function clearMessages() {
+        messages.innerHTML = '';
+      }
+
+      // ==================================================
+      // SCROLL
+      // ==================================================
+
+      function scrollToBottom() {
+        messages.scrollTop = messages.scrollHeight;
+      }
+
+      // ==================================================
+      // ROOM ACTIVITY
+      // ==================================================
+
+      function updateRoomActivity(data) {
+        const room = supportRooms.find(
+          (item) => Number(item.id) === Number(data.roomId),
+        );
+
+        if (room) {
+          room.lastMessageAt = data.createdAt;
+        }
+
+        renderRooms();
+      }
+
+      // ==================================================
+      // SEARCH
+      // ==================================================
+
+      $('roomSearch').addEventListener('input', renderRooms);
+
+      // ==================================================
+      // CONNECT BUTTON
+      // ==================================================
+
+      $('connectBtn').addEventListener('click', connectSocket);
+
+      // ==================================================
+      // INITIALIZATION
+      // ==================================================
+
+      setConnectionStatus(false);
+    </script>
+  </body>
+</html>
