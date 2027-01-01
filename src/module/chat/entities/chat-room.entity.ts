@@ -1,3 +1,4 @@
+
 import {
   Column,
   Entity,
@@ -23,6 +24,11 @@ import { ChatRoomStatus } from '../enums/chat.enums.js';
 @Index('IDX_chat_rooms_user_id', ['userId'])
 @Index('IDX_chat_rooms_status', ['status'])
 @Index('IDX_chat_rooms_last_message_at', ['lastMessageAt'])
+@Index('IDX_chat_rooms_assigned_support_id', ['assignedSupportId'])
+@Index(
+  'IDX_chat_rooms_support_status',
+  ['assignedSupportId', 'status'],
+)
 export class ChatRoom extends BaseEntity {
   @Column({
     type: 'int',
@@ -66,6 +72,27 @@ export class ChatRoom extends BaseEntity {
     nullable: true,
   })
   lastMessageAt: Date | null;
+
+  // Assigned support agent
+
+  @Column({
+    type: 'int',
+    nullable: true,
+  })
+  assignedSupportId: number | null;
+
+  @ManyToOne(() => User, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'assignedSupportId' })
+  assignedSupport: Relation<User> | null;
+
+  @Column({
+    type: 'timestamp',
+    nullable: true,
+  })
+  assignedAt: Date | null;
 
   @OneToMany(() => ChatMessage, (message) => message.room)
   messages: Relation<ChatMessage[]>;

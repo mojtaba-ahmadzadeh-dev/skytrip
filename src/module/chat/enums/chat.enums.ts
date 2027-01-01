@@ -20,3 +20,18 @@ export enum ChatSenderType {
   ADMIN = 'admin',
   SYSTEM = 'system',
 }
+
+export enum ChatQueueJobStatus {
+  WAITING = 'waiting',
+  PROCESSING = 'processing',
+  COMPLETED = 'completed',
+  FAILED = 'failed',
+  CANCELLED = 'cancelled',
+}
+
+export enum ChatAssignmentType {
+  AUTO = 'auto',
+  MANUAL = 'manual',
+  REASSIGN = 'reassign',
+  UNASSIGN = 'unassign',
+}

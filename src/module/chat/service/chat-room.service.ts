@@ -7,6 +7,7 @@ import {
   Scope,
   UnauthorizedException,
   ForbiddenException,
+  BadRequestException,
 } from '@nestjs/common';
 
 import { InjectRepository } from '@nestjs/typeorm';
@@ -19,9 +20,10 @@ import { ChatRoom } from '../entities/chat-room.entity.js';
 import { Ticket } from '../../tickets/entities/ticket.entity.js';
 
 import { ChatMessages } from '../../../common/enums/message.enum.js';
-import { ChatMessageStatus, ChatRoomStatus } from '../enums/chat.enums.js';
+import { ChatRoomStatus } from '../enums/chat.enums.js';
 import { TicketStatus } from '../../tickets/enums/ticket.enums.js';
-import { ChatMessage } from '../entities/chat-message.entity.js';
+
+import { ChatQueueService } from './chat-queue.service.js';
 
 interface AuthenticatedRequest extends Request {
   user?: {
@@ -33,18 +35,22 @@ interface AuthenticatedRequest extends Request {
 @Injectable({ scope: Scope.REQUEST })
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
-
   constructor(
     @InjectRepository(ChatRoom)
     private readonly chatRoomRepository: Repository<ChatRoom>,
     @InjectRepository(Ticket)
     private readonly ticketRepository: Repository<Ticket>,
+    private readonly chatQueueService: ChatQueueService,
     @Inject(REQUEST)
     private readonly request: AuthenticatedRequest,
   ) {}
 
   async createOrGetByTicket(ticketId: number) {
     const userId = this.getUserId();
+
+    if (!Number.isInteger(ticketId) || ticketId <= 0) {
+      throw new BadRequestException(ChatMessages.TICKET_ID_INVALID);
+    }
 
     const ticket = await this.ticketRepository.findOne({
       where: {
@@ -54,33 +60,35 @@ export class ChatService {
     });
 
     if (!ticket) {
-      throw new NotFoundException('تیکت موردنظر پیدا نشد.');
+      throw new NotFoundException(ChatMessages.TICKET_NOT_FOUND);
     }
 
     if (
       ticket.status === TicketStatus.CLOSED ||
       ticket.status === TicketStatus.RESOLVED
     ) {
-      throw new ForbiddenException(
-        'امکان ایجاد گفتگوی جدید برای تیکت بسته‌شده وجود ندارد.',
-      );
+      throw new ForbiddenException(ChatMessages.TICKET_CLOSED);
     }
 
-    const existingRoom = await this.chatRoomRepository.findOne({
+    let room = await this.chatRoomRepository.findOne({
       where: {
         ticketId,
       },
     });
 
-    if (existingRoom) {
+    if (room) {
+      if (room.status === ChatRoomStatus.OPEN && !room.assignedSupportId) {
+        await this.chatQueueService.enqueueRoom(room.id);
+      }
+
       return {
-        message: 'اتاق گفتگوی این تیکت قبلاً ایجاد شده است.',
-        data: existingRoom,
+        message: ChatMessages.ROOM_ALREADY_EXISTS,
+        data: room,
         created: false,
       };
     }
 
-    const room = this.chatRoomRepository.create({
+    const newRoom = this.chatRoomRepository.create({
       ticketId: ticket.id,
       userId: ticket.userId,
       title: ticket.title,
@@ -89,32 +97,40 @@ export class ChatService {
     });
 
     try {
-      const savedRoom = await this.chatRoomRepository.save(room);
+      room = await this.chatRoomRepository.save(newRoom);
 
       this.logger.log(
-        `Chat room ${savedRoom.id} created for ticket ${ticket.id}`,
+        `Chat room created | Room: ${room.id} | Ticket: ${ticket.id}`,
       );
-
-      return {
-        message: ChatMessages.ROOM_CREATED,
-        data: savedRoom,
-        created: true,
-      };
     } catch (error) {
-      const room = await this.chatRoomRepository.findOne({
+      // Handle concurrent room creation for the same ticket.
+      room = await this.chatRoomRepository.findOne({
         where: { ticketId },
       });
 
-      if (room) {
-        return {
-          message: 'اتاق گفتگو قبلاً ایجاد شده است.',
-          data: room,
-          created: false,
-        };
+      if (!room) {
+        throw error;
       }
 
-      throw error;
+      if (room.status === ChatRoomStatus.OPEN && !room.assignedSupportId) {
+        await this.chatQueueService.enqueueRoom(room.id);
+      }
+
+      return {
+        message: ChatMessages.ROOM_ALREADY_EXISTS,
+        data: room,
+        created: false,
+      };
     }
+
+    // Enqueue the newly created room for automatic support assignment.
+    await this.chatQueueService.enqueueRoom(room.id);
+
+    return {
+      message: ChatMessages.ROOM_CREATED,
+      data: room,
+      created: true,
+    };
   }
   async findMyRooms() {
     const userId = this.getUserId();
@@ -140,6 +156,10 @@ export class ChatService {
   async findOne(roomId: number) {
     const userId = this.getUserId();
 
+    if (!Number.isInteger(roomId) || roomId <= 0) {
+      throw new BadRequestException(ChatMessages.ROOM_ID_INVALID);
+    }
+
     const room = await this.chatRoomRepository.findOne({
       where: {
         id: roomId,
@@ -161,6 +181,10 @@ export class ChatService {
   }
   async closeRoom(roomId: number) {
     const userId = this.getUserId();
+
+    if (!Number.isInteger(roomId) || roomId <= 0) {
+      throw new BadRequestException(ChatMessages.ROOM_ID_INVALID);
+    }
 
     const room = await this.chatRoomRepository.findOne({
       where: {
@@ -188,7 +212,7 @@ export class ChatService {
 
     const closedRoom = await this.chatRoomRepository.save(room);
 
-    this.logger.log(`Chat room ${roomId} closed by user ${userId}`);
+    this.logger.log(`Chat room closed | Room: ${roomId} | User: ${userId}`);
 
     return {
       message: ChatMessages.ROOM_CLOSED,

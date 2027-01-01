@@ -11,6 +11,7 @@ import {
 import {
   BadRequestException,
   ForbiddenException,
+  HttpException,
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -19,18 +20,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 
 import type { Server } from 'socket.io';
 
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, IsNull, Repository } from 'typeorm';
 
 import { ChatRoom } from '../entities/chat-room.entity.js';
 import { ChatMessage } from '../entities/chat-message.entity.js';
-import { Ticket } from '../../tickets/entities/ticket.entity.js';
-import { User } from '../../user/entities/user.entity.js';
 
+import { User } from '../../user/entities/user.entity.js';
+import { ChatQueueJob } from '../entities/chat-queue-job.entity.js';
 import {
   ChatMessageStatus,
   ChatMessageType,
   ChatRoomStatus,
   ChatSenderType,
+  ChatQueueJobStatus,
 } from '../enums/chat.enums.js';
 
 import { TicketStatus } from '../../tickets/enums/ticket.enums.js';
@@ -52,7 +54,11 @@ import type {
 
 const SUPPORT_LOBBY = 'chat-support-lobby';
 
-const SUPPORT_ROLES = ['support', 'admin', 'super_admin'];
+const ADMIN_LOBBY = 'chat-admin-lobby';
+
+const SUPPORT_AGENT_ROOM_PREFIX = 'chat-agent-';
+
+const CHAT_ROOM_PREFIX = 'chat-room-';
 
 // ==================================================
 // GATEWAY
@@ -83,11 +89,11 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @InjectRepository(ChatMessage)
     private readonly chatMessageRepository: Repository<ChatMessage>,
 
-    @InjectRepository(Ticket)
-    private readonly ticketRepository: Repository<Ticket>,
-
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+
+    @InjectRepository(ChatQueueJob)
+    private readonly chatQueueJobRepository: Repository<ChatQueueJob>,
   ) {}
 
   // ==================================================
@@ -95,54 +101,30 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   // ==================================================
 
   async handleConnection(client: ChatSocket): Promise<void> {
-    this.logger.debug('========== SOCKET CONNECTION START ==========');
-
-    this.logger.debug(`Socket ID: ${client.id}`);
-
-    this.logger.debug(
-      `Handshake Auth: ${JSON.stringify(client.handshake.auth)}`,
-    );
-
-    this.logger.debug(
-      `Authorization Header: ${
-        client.handshake.headers.authorization ? 'EXISTS' : 'NOT FOUND'
-      }`,
-    );
+    this.logger.debug(`Socket connection started | Socket: ${client.id}`);
 
     try {
-      // STEP 1: Extract Token
+      // 1. Extract token
 
       const token = this.extractToken(client);
-
-      this.logger.debug(
-        `STEP 1 - Token Extracted: ${token ? 'SUCCESS' : 'FAILED'}`,
-      );
 
       if (!token) {
         throw new UnauthorizedException('توکن احراز هویت ارسال نشده است.');
       }
 
-      // STEP 2: Verify Token
+      // 2. Verify JWT
 
       const payload = (await this.jwtTokenService.verifyAccessToken(
         token,
       )) as JwtPayload;
 
-      this.logger.debug('STEP 2 - JWT Verification: SUCCESS');
-
-      this.logger.debug(`JWT Payload: ${JSON.stringify(payload)}`);
-
-      // STEP 3: Extract User ID
+      // 3. Extract user ID
 
       const userId = Number(payload.sub);
 
-      this.logger.debug(`STEP 3 - User ID: ${userId}`);
+      this.validateId(userId, 'شناسه کاربر');
 
-      if (!Number.isInteger(userId) || userId <= 0) {
-        throw new UnauthorizedException('شناسه کاربر معتبر نیست.');
-      }
-
-      // STEP 4: Find User
+      // 4. Load user and role from database
 
       const dbUser = await this.userRepository.findOne({
         where: {
@@ -153,10 +135,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         },
       });
 
-      this.logger.debug(
-        `STEP 4 - Database User: ${dbUser ? 'FOUND' : 'NOT FOUND'}`,
-      );
-
       if (!dbUser) {
         throw new UnauthorizedException('کاربر پیدا نشد.');
       }
@@ -165,56 +143,53 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         throw new UnauthorizedException('حساب کاربری شما مسدود شده است.');
       }
 
-      // STEP 5: Extract Role
-
-      const roleName = dbUser.role?.name;
-
-      this.logger.debug(`STEP 5 - Database Role: ${roleName}`);
+      const roleName = dbUser.role?.name?.trim().toLowerCase();
 
       if (!roleName) {
         throw new UnauthorizedException('نقش کاربر مشخص نشده است.');
       }
 
-      // STEP 6: Set Authenticated User
+      // 5. Set authenticated user
 
       const user: AuthenticatedUser = {
         id: dbUser.id,
-        roles: [roleName.toLowerCase()],
+        roles: [roleName],
       };
 
       client.data.user = user;
 
-      this.logger.debug(
-        `STEP 6 - Client User Assigned: ${JSON.stringify(client.data.user)}`,
-      );
+      // 6. Join support rooms
 
-      // STEP 7: Join Support Lobby
-
-      if (this.isSupportAdmin(user)) {
+      if (this.isSupport(user)) {
         await client.join(SUPPORT_LOBBY);
 
-        this.logger.debug('STEP 7 - Support Lobby Joined');
+        await client.join(this.getSupportAgentRoom(user.id));
+      }
+
+      // 7. Join admin room
+
+      if (this.isSupportManager(user)) {
+        await client.join(ADMIN_LOBBY);
       }
 
       this.logger.log(
-        `Authentication SUCCESS | User: ${user.id} | Socket: ${client.id}`,
+        `Socket authenticated | User: ${user.id} | Role: ${roleName} | Socket: ${client.id}`,
       );
 
-      // STEP 8: Send Authentication Confirmation
+      // 8. Authentication response
 
       client.emit('chat:connected', {
         success: true,
         message: 'اتصال به سیستم گفتگو برقرار شد.',
         userId: user.id,
         roles: user.roles,
-        isSupport: this.isSupportAdmin(user),
+        isSupport: this.isSupportAgent(user),
+        isAdmin: this.isSupportManager(user),
         socketId: client.id,
       });
-
-      this.logger.debug('========== SOCKET AUTHENTICATION COMPLETE ==========');
     } catch (error) {
       this.logger.error(
-        `AUTHENTICATION FAILED | Socket: ${client.id}`,
+        `Socket authentication failed | Socket: ${client.id}`,
         error instanceof Error ? error.stack : undefined,
       );
 
@@ -235,9 +210,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const userId = client.data.user?.id;
 
     this.logger.log(
-      `Client disconnected | User: ${
-        userId ?? 'Unknown'
-      } | Socket: ${client.id}`,
+      `Socket disconnected | User: ${userId ?? 'Unknown'} | Socket: ${client.id}`,
     );
   }
 
@@ -254,16 +227,26 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
       this.assertSupportAccess(user);
 
-      const rooms = await this.chatRoomRepository.find({
-        relations: {
-          ticket: true,
-        },
+      const query = this.chatRoomRepository
+        .createQueryBuilder('room')
+        .leftJoinAndSelect('room.ticket', 'ticket')
+        .leftJoinAndSelect('room.user', 'customer')
+        .leftJoinAndSelect('room.assignedSupport', 'support');
 
-        order: {
-          lastMessageAt: 'DESC',
-          id: 'DESC',
-        },
-      });
+      // Support agents can only see their assigned conversations.
+
+      if (this.isSupport(user)) {
+        query.where('room.assignedSupportId = :userId', {
+          userId: user.id,
+        });
+      }
+
+      // Admin and Super Admin can see all conversations.
+
+      const rooms = await query
+        .orderBy('room.lastMessageAt', 'DESC', 'NULLS LAST')
+        .addOrderBy('room.id', 'DESC')
+        .getMany();
 
       client.emit('chat:support-rooms', {
         success: true,
@@ -280,45 +263,202 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // ==================================================
-  // JOIN ROOM
+  // GET UNASSIGNED ROOMS
+  // ADMIN ONLY
   // ==================================================
 
-  @SubscribeMessage('chat:join-room')
-  async handleJoinRoom(
-    @ConnectedSocket() client: ChatSocket,
-    @MessageBody() payload: JoinRoomPayload,
-  ): Promise<void> {
+  @SubscribeMessage('chat:get-queue')
+  async handleGetQueue(@ConnectedSocket() client: ChatSocket): Promise<void> {
     try {
       const user = this.getAuthenticatedUser(client);
 
-      const roomId = Number(payload?.roomId);
+      this.assertSupportManager(user);
 
-      this.validateId(roomId, 'شناسه اتاق گفتگو');
+      const queueJobs = await this.chatQueueJobRepository
+        .createQueryBuilder('queueJob')
+        .innerJoinAndSelect('queueJob.room', 'room')
+        .leftJoinAndSelect('room.ticket', 'ticket')
+        .leftJoinAndSelect('room.user', 'customer')
+        .where('queueJob.status = :status', {
+          status: ChatQueueJobStatus.WAITING,
+        })
+        .andWhere('room.status = :roomStatus', {
+          roomStatus: ChatRoomStatus.OPEN,
+        })
+        .andWhere('room.assignedSupportId IS NULL')
+        .orderBy('queueJob.createdAt', 'ASC')
+        .addOrderBy('queueJob.id', 'ASC')
+        .getMany();
 
-      const { room, ticket } = await this.getRoomWithTicket(roomId);
+      const rooms = queueJobs.map((job) => job.room);
 
-      this.assertTicketAccess(ticket, user);
-
-      const roomName = this.getRoomName(roomId);
-
-      await client.join(roomName);
-
-      this.logger.log(`User joined room | User: ${user.id} | Room: ${roomId}`);
-
-      client.emit('chat:joined-room', {
+      client.emit('chat:queue', {
         success: true,
-        roomId,
-        ticketId: ticket.id,
-        roomName,
-        title: ticket.title,
-        status: room.status,
-        ticketStatus: ticket.status,
-        message: 'با موفقیت وارد گفتگوی تیکت شدید.',
+        data: rooms,
+        total: rooms.length,
       });
+
+      this.logger.debug(
+        `Queue fetched | User: ${user.id} | Total: ${rooms.length}`,
+      );
     } catch (error) {
       this.emitError(client, error);
     }
   }
+
+  // ==================================================
+  // JOIN ROOM
+  // ==================================================
+
+  @SubscribeMessage('chat:join-room')
+
+async handleJoinRoom(
+  @ConnectedSocket() client: ChatSocket,
+  @MessageBody() payload: JoinRoomPayload,
+): Promise<void> {
+  const startedAt = Date.now();
+
+  let roomId: number | null = null;
+  let userId: number | null = null;
+
+  try {
+    // 1. Authentication
+    this.logger.log(
+      `[CHAT JOIN] Request received | Socket: ${client.id}`,
+    );
+
+    const user = this.getAuthenticatedUser(client);
+
+    userId = Number(user.id);
+
+    this.logger.debug(
+      `[CHAT JOIN] Authenticated user | ${JSON.stringify({
+        userId: user.id,
+        role: user.roles,
+        socketId: client.id,
+      })}`,
+    );
+
+    // 2. Validate room ID
+    roomId = Number(payload?.roomId);
+
+    this.logger.debug(
+      `[CHAT JOIN] Validating room ID | Room ID: ${roomId}`,
+    );
+
+    this.validateId(roomId, 'شناسه اتاق گفتگو');
+
+    // 3. Fetch room
+    this.logger.debug(
+      `[CHAT JOIN] Fetching room from database | Room ID: ${roomId}`,
+    );
+
+    const room = await this.getRoom(roomId);
+
+    this.logger.debug(
+      `[CHAT JOIN] Room fetched | ${JSON.stringify({
+        roomId: room.id,
+        ticketId: room.ticketId,
+        userId: room.userId,
+        assignedSupportId: room.assignedSupportId,
+        status: room.status,
+        title: room.title,
+      })}`,
+    );
+
+    // 4. Check room access
+    this.logger.debug(
+      `[CHAT JOIN] Checking room access | ${JSON.stringify({
+        requestingUserId: user.id,
+        requestingUserRole: user.roles,
+        roomId: room.id,
+        roomOwnerId: room.userId,
+        assignedSupportId: room.assignedSupportId,
+      })}`,
+    );
+
+    this.assertRoomAccess(room, user);
+
+    this.logger.debug(
+      `[CHAT JOIN] Room access granted | User: ${user.id} | Room: ${roomId}`,
+    );
+
+    // 5. Join Socket.IO room
+    const roomName = this.getRoomName(roomId);
+
+    this.logger.debug(
+      `[CHAT JOIN] Joining Socket.IO room | Room name: ${roomName}`,
+    );
+
+    await client.join(roomName);
+
+    // 6. Verify socket joined
+    const joined = client.rooms.has(roomName);
+
+    this.logger.debug(
+      `[CHAT JOIN] Socket room verification | ${JSON.stringify({
+        socketId: client.id,
+        roomName,
+        joined,
+        socketRooms: [...client.rooms],
+      })}`,
+    );
+
+    if (!joined) {
+      throw new Error(
+        `Socket failed to join room: ${roomName}`,
+      );
+    }
+
+    // 7. Success
+    this.logger.log(
+      `[CHAT JOIN] SUCCESS | ${JSON.stringify({
+        userId: user.id,
+        role: user.roles,
+        roomId,
+        ticketId: room.ticketId,
+        roomName,
+        status: room.status,
+        durationMs: Date.now() - startedAt,
+      })}`,
+    );
+
+    client.emit('chat:joined-room', {
+      success: true,
+      roomId,
+      ticketId: room.ticketId,
+      roomName,
+      title: room.title,
+      status: room.status,
+      message: 'با موفقیت وارد گفتگوی تیکت شدید.',
+    });
+
+  } catch (error: unknown) {
+    const errorMessage =
+      error instanceof Error
+        ? error.message
+        : String(error);
+
+    const errorStack =
+      error instanceof Error
+        ? error.stack
+        : undefined;
+
+    this.logger.error(
+      `[CHAT JOIN] FAILED | ${JSON.stringify({
+        userId,
+        roomId,
+        socketId: client.id,
+        error: errorMessage,
+        durationMs: Date.now() - startedAt,
+      })}`,
+      errorStack,
+    );
+
+    this.emitError(client, error);
+  }
+}
+
 
   // ==================================================
   // LEAVE ROOM
@@ -330,19 +470,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() payload: JoinRoomPayload,
   ): Promise<void> {
     try {
-      const user = this.getAuthenticatedUser(client);
+      this.getAuthenticatedUser(client);
 
       const roomId = Number(payload?.roomId);
 
       this.validateId(roomId, 'شناسه اتاق گفتگو');
 
-      const { ticket } = await this.getRoomWithTicket(roomId);
+      // Leaving a room does not require conversation access.
+      // It only removes the current socket from that room.
 
-      this.assertTicketAccess(ticket, user);
-
-      const roomName = this.getRoomName(roomId);
-
-      await client.leave(roomName);
+      await client.leave(this.getRoomName(roomId));
 
       client.emit('chat:left-room', {
         success: true,
@@ -350,7 +487,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         message: 'از گفتگوی تیکت خارج شدید.',
       });
 
-      this.logger.debug(`User left room | User: ${user.id} | Room: ${roomId}`);
+      this.logger.debug(
+        `Room left | User: ${client.data.user?.id} | Room: ${roomId}`,
+      );
     } catch (error) {
       this.emitError(client, error);
     }
@@ -384,22 +523,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         throw new BadRequestException('تعداد پیام‌ها باید بین ۱ تا ۱۰۰ باشد.');
       }
 
-      const { ticket } = await this.getRoomWithTicket(roomId);
+      const room = await this.getRoom(roomId);
 
-      this.assertTicketAccess(ticket, user);
+      this.assertRoomAccess(room, user);
 
       const [messages, total] = await this.chatMessageRepository.findAndCount({
         where: {
           roomId,
         },
-
         order: {
           createdAt: 'ASC',
           id: 'ASC',
         },
-
         skip: (page - 1) * limit,
-
         take: limit,
       });
 
@@ -407,7 +543,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         success: true,
         roomId,
         data: messages,
-
         pagination: {
           total,
           page,
@@ -459,16 +594,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         throw new ForbiddenException('ابتدا باید وارد اتاق گفتگو شوید.');
       }
 
-      const senderType = this.isSupportAdmin(user)
+      // Support and managers are stored as ADMIN
+      // because the current ChatSenderType enum uses USER / ADMIN.
+
+      const senderType = this.isSupportAgent(user)
         ? ChatSenderType.ADMIN
         : ChatSenderType.USER;
 
-      // Save message and update room in one transaction.
+      // Save message and update room atomically.
 
       const savedData = await this.dataSource.transaction(async (manager) => {
         const roomRepository = manager.getRepository(ChatRoom);
 
-        const ticketRepository = manager.getRepository(Ticket);
+        const ticketRepository = manager.getRepository('Ticket');
 
         const messageRepository = manager.getRepository(ChatMessage);
 
@@ -476,7 +614,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           where: {
             id: roomId,
           },
-
           lock: {
             mode: 'pessimistic_write',
           },
@@ -486,11 +623,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
           throw new BadRequestException('اتاق گفتگو پیدا نشد.');
         }
 
+        // Always re-check assignment inside the transaction.
+
+        this.assertRoomAccess(room, user);
+
         const ticket = await ticketRepository.findOne({
           where: {
             id: room.ticketId,
           },
-
           lock: {
             mode: 'pessimistic_write',
           },
@@ -499,8 +639,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!ticket) {
           throw new BadRequestException('تیکت مربوط به گفتگو پیدا نشد.');
         }
-
-        this.assertTicketAccess(ticket, user);
 
         if (room.status !== ChatRoomStatus.OPEN) {
           throw new ForbiddenException(
@@ -534,11 +672,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
         return {
           message: savedMessage,
+          room,
           ticket,
         };
       });
 
-      const { message: savedMessage, ticket } = savedData;
+      const { message: savedMessage, room, ticket } = savedData;
 
       const messageResponse = {
         id: savedMessage.id,
@@ -552,23 +691,46 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         createdAt: savedMessage.createdAt,
       };
 
-      // Send message to everyone in the chat room.
+      // 1. Send message to all authorized sockets
+      // currently joined to the conversation room.
 
       this.server.to(roomName).emit('chat:new-message', messageResponse);
 
-      // Notify connected support agents about room activity.
+      // 2. Notify assigned support agent.
 
-      this.server.to(SUPPORT_LOBBY).emit('chat:room-updated', {
+      if (room.assignedSupportId) {
+        this.server
+          .to(this.getSupportAgentRoom(room.assignedSupportId))
+          .emit('chat:room-updated', {
+            roomId,
+            ticketId: ticket.id,
+            title: room.title,
+            senderId: user.id,
+            senderType,
+            createdAt: savedMessage.createdAt,
+          });
+      } else {
+        // 3. Unassigned conversation:
+        // notify support lobby without exposing message content.
+
+        this.server.to(SUPPORT_LOBBY).emit('chat:queue-updated', {
+          roomId,
+          ticketId: ticket.id,
+        });
+      }
+
+      // 4. Notify administrators.
+
+      this.server.to(ADMIN_LOBBY).emit('chat:room-updated', {
         roomId,
         ticketId: ticket.id,
-        title: ticket.title,
+        title: room.title,
         senderId: user.id,
         senderType,
-        content,
         createdAt: savedMessage.createdAt,
       });
 
-      // Send confirmation to the sender.
+      // 5. Confirm message to sender.
 
       client.emit('chat:message-sent', {
         success: true,
@@ -584,16 +746,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // ==================================================
-  // ROOM AND TICKET
+  // GET ROOM
   // ==================================================
 
-  private async getRoomWithTicket(roomId: number): Promise<{
-    room: ChatRoom;
-    ticket: Ticket;
-  }> {
+  private async getRoom(roomId: number): Promise<ChatRoom> {
     const room = await this.chatRoomRepository.findOne({
       where: {
         id: roomId,
+      },
+      relations: {
+        ticket: true,
       },
     });
 
@@ -601,68 +763,97 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       throw new BadRequestException('اتاق گفتگو پیدا نشد.');
     }
 
-    const ticket = await this.ticketRepository.findOne({
-      where: {
-        id: room.ticketId,
-      },
-    });
-
-    if (!ticket) {
+    if (!room.ticket) {
       throw new BadRequestException('تیکت مربوط به این گفتگو پیدا نشد.');
     }
 
-    return {
-      room,
-      ticket,
-    };
+    return room;
   }
 
   // ==================================================
   // ACCESS CONTROL
   // ==================================================
 
-  private assertTicketAccess(ticket: Ticket, user: AuthenticatedUser): void {
-    if (this.isSupportAdmin(user)) {
+  private assertRoomAccess(room: ChatRoom, user: AuthenticatedUser): void {
+    // Admin and Super Admin can access all conversations.
+
+    if (this.isSupportManager(user)) {
       return;
     }
 
-    if (Number(ticket.userId) !== user.id) {
-      throw new ForbiddenException('شما اجازه دسترسی به این تیکت را ندارید.');
+    // Support can only access assigned conversations.
+
+    if (this.isSupport(user)) {
+      if (Number(room.assignedSupportId) !== user.id) {
+        throw new ForbiddenException('این گفتگو به شما اختصاص داده نشده است.');
+      }
+
+      return;
+    }
+
+    // Normal user can only access their own conversation.
+
+    if (Number(room.userId) !== user.id) {
+      throw new ForbiddenException('شما اجازه دسترسی به این گفتگو را ندارید.');
     }
   }
 
+  // ==================================================
+  // ROLE MANAGEMENT
+  // ==================================================
+
+  private hasRole(user: AuthenticatedUser, role: string): boolean {
+    return user.roles.some((item) => item.toLowerCase() === role);
+  }
+
+  private isSupport(user: AuthenticatedUser): boolean {
+    return this.hasRole(user, 'support');
+  }
+
+  private isAdmin(user: AuthenticatedUser): boolean {
+    return this.hasRole(user, 'admin');
+  }
+
+  private isSuperAdmin(user: AuthenticatedUser): boolean {
+    return this.hasRole(user, 'super_admin');
+  }
+
+  private isSupportManager(user: AuthenticatedUser): boolean {
+    return this.isAdmin(user) || this.isSuperAdmin(user);
+  }
+
+  private isSupportAgent(user: AuthenticatedUser): boolean {
+    return this.isSupport(user) || this.isSupportManager(user);
+  }
+
   private assertSupportAccess(user: AuthenticatedUser): void {
-    if (!this.isSupportAdmin(user)) {
+    if (!this.isSupportAgent(user)) {
       throw new ForbiddenException(
         'شما اجازه دسترسی به گفتگوهای پشتیبانی را ندارید.',
       );
     }
   }
 
-  private isSupportAdmin(user: AuthenticatedUser): boolean {
-    return user.roles.some((role) =>
-      SUPPORT_ROLES.includes(role.toLowerCase()),
-    );
+  private assertSupportManager(user: AuthenticatedUser): void {
+    if (!this.isSupportManager(user)) {
+      throw new ForbiddenException(
+        'فقط مدیران اجازه دسترسی به صف پشتیبانی را دارند.',
+      );
+    }
   }
 
+  // ==================================================
+  // AUTHENTICATED USER
+  // ==================================================
+
   private getAuthenticatedUser(client: ChatSocket): AuthenticatedUser {
-    this.logger.debug('========== CHECK AUTHENTICATED USER ==========');
+    const user = client.data.user;
 
-    this.logger.debug(`Socket ID: ${client.id}`);
-
-    this.logger.debug(`Client User: ${JSON.stringify(client.data.user)}`);
-
-    this.logger.debug(`Client Rooms: ${JSON.stringify([...client.rooms])}`);
-
-    if (!client.data.user?.id) {
-      this.logger.error(`UNAUTHENTICATED SOCKET | Socket ID: ${client.id}`);
-
+    if (!user?.id) {
       throw new UnauthorizedException('کاربر احراز هویت نشده است.');
     }
 
-    this.logger.debug(`Authenticated User ID: ${client.data.user.id}`);
-
-    return client.data.user;
+    return user;
   }
 
   // ==================================================
@@ -716,70 +907,6 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // ==================================================
-  // ROLE EXTRACTION
-  // ==================================================
-
-  private extractRoles(payload: JwtPayload, databaseRole?: unknown): string[] {
-    const possibleRoles = [
-      payload.roles,
-      payload.role,
-      payload.roleName,
-      payload.userRole,
-      payload.authorities,
-      payload.user?.roles,
-      payload.user?.role,
-      databaseRole,
-    ];
-
-    const roles = new Set<string>();
-
-    for (const value of possibleRoles) {
-      this.collectRoles(value, roles);
-    }
-
-    return [...roles];
-  }
-
-  private collectRoles(value: unknown, roles: Set<string>): void {
-    if (!value) {
-      return;
-    }
-
-    if (typeof value === 'string') {
-      const normalized = value.trim().toLowerCase();
-
-      if (normalized) {
-        roles.add(normalized);
-      }
-
-      return;
-    }
-
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        this.collectRoles(item, roles);
-      }
-
-      return;
-    }
-
-    if (typeof value === 'object') {
-      const roleObject = value as Record<string, unknown>;
-
-      const roleName =
-        roleObject.name ??
-        roleObject.slug ??
-        roleObject.key ??
-        roleObject.value ??
-        roleObject.roleName ??
-        roleObject.code ??
-        roleObject.role;
-
-      this.collectRoles(roleName, roles);
-    }
-  }
-
-  // ==================================================
   // VALIDATION
   // ==================================================
 
@@ -790,11 +917,15 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   // ==================================================
-  // ROOM NAME
+  // SOCKET ROOM NAMES
   // ==================================================
 
   private getRoomName(roomId: number): string {
-    return `chat-room-${roomId}`;
+    return `${CHAT_ROOM_PREFIX}${roomId}`;
+  }
+
+  private getSupportAgentRoom(userId: number): string {
+    return `${SUPPORT_AGENT_ROOM_PREFIX}${userId}`;
   }
 
   // ==================================================
@@ -802,11 +933,23 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
   // ==================================================
 
   private getErrorMessage(error: unknown): string {
-    if (
-      error instanceof UnauthorizedException ||
-      error instanceof ForbiddenException ||
-      error instanceof BadRequestException
-    ) {
+    if (error instanceof HttpException) {
+      const response = error.getResponse();
+
+      if (typeof response === 'string') {
+        return response;
+      }
+
+      if (
+        typeof response === 'object' &&
+        response !== null &&
+        'message' in response
+      ) {
+        const message = response.message;
+
+        return Array.isArray(message) ? message.join('، ') : String(message);
+      }
+
       return error.message;
     }
 
@@ -826,5 +969,27 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
       success: false,
       message,
     });
+  }
+
+  async removeSupportFromRoom(
+    roomId: number,
+    supportId: number,
+  ): Promise<void> {
+    if (!this.server) {
+      return;
+    }
+
+    const roomName = this.getRoomName(roomId);
+    const supportRoom = this.getSupportAgentRoom(supportId);
+
+    const sockets = await this.server.in(supportRoom).fetchSockets();
+
+    for (const socket of sockets) {
+      await socket.leave(roomName);
+    }
+
+    this.logger.log(
+      `Support removed from chat room | Support: ${supportId} | Room: ${roomId}`,
+    );
   }
 }

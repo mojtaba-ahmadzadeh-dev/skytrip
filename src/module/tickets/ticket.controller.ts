@@ -18,6 +18,8 @@ import {
   UpdateTicketStatusDto,
 } from './dto/ticket.dto.js';
 import { RbacGuard } from '../RBAC/guard/rbac.guard.js';
+import { Permissions } from '../../common/decorator/permission.decorator.js';
+import { PermissionsList } from '../../common/constants/permissions.constants.js';
 
 @Controller('tickets')
 @UseGuards(RbacGuard)
@@ -25,6 +27,7 @@ export class TicketsController {
   constructor(private readonly ticketsService: TicketsService) {}
 
   @Post('create')
+  @Permissions(PermissionsList.CREATE_TICKET)
   async create(@Body() createTicketDto: CreateTicketDto) {
     return this.ticketsService.create(createTicketDto);
   }

@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BullModule } from '@nestjs/bullmq';
+
 import { TypeOrmDbConfig } from '../../config/typeorm.config.js';
+
 import { AuthModule } from '../auth/auth.module.js';
 import { UserModule } from '../user/user.module.js';
 import { RBACModule } from '../RBAC/rbac.module.js';
@@ -25,13 +28,36 @@ import { ChatModule } from '../chat/chat.module.js';
 
 @Module({
   imports: [
+    // Environment configuration
     ConfigModule.forRoot({
       isGlobal: true,
       envFilePath: `.env.${process.env.NODE_ENV ?? 'development'}`,
     }),
+
+    // PostgreSQL connection
     TypeOrmModule.forRootAsync({
       useClass: TypeOrmDbConfig,
     }),
+
+    // Redis connection for BullMQ
+    BullModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => {
+        const password = configService.get<string>('REDIS_PASSWORD');
+
+        return {
+          connection: {
+            host: configService.get<string>('REDIS_HOST', '127.0.0.1'),
+            port: Number(configService.get<string>('REDIS_PORT', '6379')),
+            ...(password ? { password } : {}),
+            maxRetriesPerRequest: null,
+          },
+        };
+      },
+    }),
+
+    // Application modules
     AuthModule,
     UserModule,
     RBACModule,
@@ -51,7 +77,7 @@ import { ChatModule } from '../chat/chat.module.js';
     WithdrawalModule,
     NotificationModule,
     TicketsModule,
-    ChatModule
+    ChatModule,
   ],
 })
 export class AppModule {}
