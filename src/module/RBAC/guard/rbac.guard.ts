@@ -70,6 +70,32 @@ export class RbacGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
+    console.log('\n========== RBAC DEBUG ==========');
+
+console.log('USER ID:', user.id);
+console.log('ROLE NAME:', user.role?.name);
+
+console.log(
+  'REQUIRED PERMISSIONS:',
+  requiredPermissions,
+);
+
+console.log(
+  'USER PERMISSIONS:',
+  user.role?.permissions?.map((permission) => permission.name),
+);
+
+console.log(
+  'HAS PERMISSION:',
+  requiredPermissions?.every((requiredPermission) =>
+    user.role?.permissions?.some(
+      (permission) => permission.name === requiredPermission,
+    ),
+  ),
+);
+
+console.log('================================\n');
+
     // Reject requests without required permissions.
     if (!requiredPermissions?.length) {
       throw new ForbiddenException(RbacMessages.FORBIDDEN);

@@ -3,24 +3,41 @@ import {
   ConflictException,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
+
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
+
 import { User } from '../../user/entities/user.entity.js';
 import { RoleEntity } from '../entities/role.entity.js';
 import { PermissionEntity } from '../entities/permission.entity.js';
+
+import { ChatSupportAgent } from '../../chat/entities/chat-support-agent.entity.js';
+
 import { CreateRbacDto, CreateRoleDto } from '../dto/rbac.dto.js';
+
 import { RbacMessages } from '../../../common/enums/message.enum.js';
+
+const SUPPORT_ROLE = 'support';
+const SUPER_ADMIN_ROLE = 'super_admin';
+const DEFAULT_MAX_ACTIVE_CHATS = 5;
 
 @Injectable()
 export class RbacService {
+  private readonly logger = new Logger(RbacService.name);
+
   constructor(
     @InjectRepository(User)
-    private userRepo: Repository<User>,
+    private readonly userRepo: Repository<User>,
+
     @InjectRepository(RoleEntity)
-    private roleRepository: Repository<RoleEntity>,
+    private readonly roleRepository: Repository<RoleEntity>,
+
     @InjectRepository(PermissionEntity)
-    private permissionRepo: Repository<PermissionEntity>,
+    private readonly permissionRepo: Repository<PermissionEntity>,
+
+    private readonly dataSource: DataSource,
   ) {}
 
   async canAccess(
@@ -50,8 +67,9 @@ export class RbacService {
     if (!user) {
       return false;
     }
+
     const userPermissions =
-      user.role?.permissions?.map((permission) => permission.name) || [];
+      user.role?.permissions?.map((permission) => permission.name) ?? [];
 
     if (userPermissions.includes('all')) {
       return true;
@@ -61,7 +79,6 @@ export class RbacService {
       userPermissions.includes(permission),
     );
   }
-
   async createRole(dto: CreateRoleDto) {
     const existing = await this.roleRepository.findOne({
       where: { name: dto.name },
@@ -75,17 +92,15 @@ export class RbacService {
       name: dto.name,
     });
 
-    return await this.roleRepository.save(role);
+    return this.roleRepository.save(role);
   }
-
   async findAllPermissions() {
-    return await this.permissionRepo.find({
+    return this.permissionRepo.find({
       relations: {
         roles: true,
       },
     });
   }
-
   async assignPermissionToRole(roleId: number, permissionId: number) {
     const role = await this.roleRepository.findOne({
       where: { id: roleId },
@@ -107,7 +122,7 @@ export class RbacService {
     }
 
     const alreadyHasPermission = role.permissions.some(
-      (p) => p.id === permission.id,
+      (item) => item.id === permission.id,
     );
 
     if (alreadyHasPermission) {
@@ -128,7 +143,6 @@ export class RbacService {
       },
     };
   }
-
   async removePermissionFromRole(roleId: number, permissionId: number) {
     const role = await this.roleRepository.findOne({
       where: { id: roleId },
@@ -145,9 +159,8 @@ export class RbacService {
       (permission) => permission.id !== permissionId,
     );
 
-    return await this.roleRepository.save(role);
+    return this.roleRepository.save(role);
   }
-
   async getRoleById(id: number) {
     const role = await this.roleRepository.findOne({
       where: { id },
@@ -159,13 +172,12 @@ export class RbacService {
     if (!role) {
       throw new NotFoundException(`Role با آیدی ${id} پیدا نشد`);
     }
+
     return role;
   }
-
   async getAllRoles() {
     return this.roleRepository.find();
   }
-
   async createPermission(dto: CreateRbacDto) {
     const existing = await this.permissionRepo.findOne({
       where: { name: dto.name },
@@ -180,9 +192,8 @@ export class RbacService {
       description: dto.description,
     });
 
-    return await this.permissionRepo.save(permission);
+    return this.permissionRepo.save(permission);
   }
-
   async deleteRole(id: number) {
     const role = await this.roleRepository.findOne({
       where: { id },
@@ -196,6 +207,7 @@ export class RbacService {
     }
 
     role.permissions = [];
+
     await this.roleRepository.save(role);
 
     const result = await this.roleRepository.delete(id);
@@ -208,64 +220,167 @@ export class RbacService {
       message: RbacMessages.ROLE_DELETED_SUCCESSFULLY,
     };
   }
-
-
+  /**
+   * Assign role to user and synchronize ChatSupportAgent.
+   *
+   * All database changes are executed in one transaction.
+   */
   async assignRoleToUser(userId: number, roleId: number) {
-    // Find user with current role
-    const user = await this.userRepo.findOne({
-      where: { id: userId },
-      relations: {
-        role: true,
-      },
+    return this.dataSource.transaction(async (manager: EntityManager) => {
+      const userRepository = manager.getRepository(User);
+      const roleRepository = manager.getRepository(RoleEntity);
+      const agentRepository = manager.getRepository(ChatSupportAgent);
+
+      // 1. Find user and current role
+      const user = await userRepository.findOne({
+        where: { id: userId },
+        relations: {
+          role: true,
+        },
+        lock: {
+          mode: 'pessimistic_write',
+        },
+      });
+
+      if (!user) {
+        throw new NotFoundException('کاربر موردنظر یافت نشد');
+      }
+
+      const currentRoleName = user.role?.name?.trim().toLowerCase() ?? null;
+
+      // 2. Protect Super Admin account
+      if (currentRoleName === SUPER_ADMIN_ROLE) {
+        throw new ForbiddenException(
+          'امکان تغییر نقش حساب Super Admin وجود ندارد',
+        );
+      }
+
+      // 3. Find requested role
+      const role = await roleRepository.findOne({
+        where: { id: roleId },
+      });
+
+      if (!role) {
+        throw new NotFoundException(RbacMessages.NOTFOUND_ROLE);
+      }
+
+      const newRoleName = role.name.trim().toLowerCase();
+
+      // 4. Prevent assigning Super Admin
+      if (newRoleName === SUPER_ADMIN_ROLE) {
+        throw new ForbiddenException(
+          'امکان اختصاص نقش Super Admin از این مسیر وجود ندارد',
+        );
+      }
+
+      const isSupportRole = newRoleName === SUPPORT_ROLE;
+
+      const wasSupportRole = currentRoleName === SUPPORT_ROLE;
+
+      // 5. Find existing Chat Support Agent
+      const existingAgent = await agentRepository.findOne({
+        where: { userId },
+        lock: {
+          mode: 'pessimistic_write',
+        },
+      });
+
+      // 6. Handle same-role assignment
+      if (user.role?.id === role.id) {
+        // Repair missing ChatSupportAgent if user is support
+        if (isSupportRole && !existingAgent) {
+          const agent = agentRepository.create({
+            userId,
+            isAvailable: true,
+            maxActiveChats: DEFAULT_MAX_ACTIVE_CHATS,
+            lastAssignedAt: null,
+          });
+
+          await agentRepository.save(agent);
+
+          this.logger.log(
+            `Chat support agent created for existing support user | User: ${userId}`,
+          );
+
+          return {
+            message: 'پروفایل پشتیبان با موفقیت ایجاد شد',
+            data: {
+              userId,
+              roleId: role.id,
+              roleName: role.name,
+              supportAgentCreated: true,
+            },
+          };
+        }
+
+        throw new ConflictException(
+          'این نقش از قبل به کاربر اختصاص داده شده است',
+        );
+      }
+
+      // 7. Assign new role
+      user.role = role;
+
+      const updatedUser = await userRepository.save(user);
+
+      let supportAgentCreated = false;
+      let supportAgentUpdated = false;
+
+      // 8. User becomes a support agent
+      if (isSupportRole) {
+        if (!existingAgent) {
+          const agent = agentRepository.create({
+            userId,
+            isAvailable: true,
+            maxActiveChats: DEFAULT_MAX_ACTIVE_CHATS,
+            lastAssignedAt: null,
+          });
+
+          await agentRepository.save(agent);
+
+          supportAgentCreated = true;
+
+          this.logger.log(`Chat support agent created | User: ${userId}`);
+        } else {
+          // Reactivate when the user is newly assigned support role
+          existingAgent.isAvailable = true;
+
+          await agentRepository.save(existingAgent);
+
+          supportAgentUpdated = true;
+
+          this.logger.log(`Chat support agent activated | User: ${userId}`);
+        }
+      }
+
+      // 9. User loses support role
+      if (wasSupportRole && !isSupportRole && existingAgent) {
+        existingAgent.isAvailable = false;
+
+        await agentRepository.save(existingAgent);
+
+        supportAgentUpdated = true;
+
+        this.logger.warn(
+          `Chat support agent deactivated after role change | User: ${userId}`,
+        );
+      }
+
+      // 10. Result
+      this.logger.log(
+        `User role updated | User: ${userId} | ${currentRoleName} -> ${newRoleName}`,
+      );
+
+      return {
+        message: 'نقش کاربر با موفقیت تغییر کرد',
+        data: {
+          userId: updatedUser.id,
+          roleId: role.id,
+          roleName: role.name,
+          supportAgentCreated,
+          supportAgentUpdated,
+        },
+      };
     });
-
-    if (!user) {
-      throw new NotFoundException('کاربر موردنظر یافت نشد');
-    }
-
-    // Prevent changing the Super Admin account
-    if (user.role?.name?.trim().toLowerCase() === 'super_admin') {
-      throw new ForbiddenException(
-        'امکان تغییر نقش حساب Super Admin وجود ندارد',
-      );
-    }
-
-    // Find requested role
-    const role = await this.roleRepository.findOne({
-      where: { id: roleId },
-    });
-
-    if (!role) {
-      throw new NotFoundException(RbacMessages.NOTFOUND_ROLE);
-    }
-
-    // Prevent assigning Super Admin role
-    if (role.name.trim().toLowerCase() === 'super_admin') {
-      throw new ForbiddenException(
-        'امکان اختصاص نقش Super Admin از این مسیر وجود ندارد',
-      );
-    }
-
-    // Check if user already has this role
-    if (user.role?.id === role.id) {
-      throw new ConflictException(
-        'این نقش از قبل به کاربر اختصاص داده شده است',
-      );
-    }
-
-    // Assign role to user
-    user.role = role;
-
-    const updatedUser = await this.userRepo.save(user);
-
-    return {
-      message: 'نقش کاربر با موفقیت تغییر کرد',
-      data: {
-        userId: updatedUser.id,
-        roleId: role.id,
-        roleName: role.name,
-      },
-    };
   }
-
 }
